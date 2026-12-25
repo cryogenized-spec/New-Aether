@@ -1,0 +1,704 @@
+import { GoogleGenAI } from '@google/genai';
+import type {
+  ProviderAdapter,
+  ProviderId,
+  ProviderStreamRequest,
+  ReasoningEffort,
+  StreamEvent,
+  SttResponse,
+} from './types';
+
+function isValidSecret(value?: string): value is string {
+  return Boolean(value && value.trim().length > 0 && value !== 'MY_GEMINI_API_KEY');
+}
+
+function isSafeExternalUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildCompositePrompt(req: ProviderStreamRequest): string {
+  const parts: string[] = [];
+  if (req.contextNote?.trim()) {
+    parts.push(`[Attached Screen / Session Context]\n${req.contextNote.trim()}`);
+  }
+  if (req.history && req.history.length > 0) {
+    const transcript = req.history
+      .slice(-12)
+      .map((m) => `${m.role === 'user' ? 'User' : 'Aether'}: ${m.content}`)
+      .join('\n\n');
+    parts.push(`[Previous Conversation]\n${transcript}`);
+  }
+  parts.push(`[Current User Message]\n${req.message.trim()}`);
+  return parts.length > 1 ? parts.join('\n\n') : req.message.trim();
+}
+
+type GeminiThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
+
+function mapGeminiThinking(effort?: ReasoningEffort): GeminiThinkingLevel | undefined {
+  switch (effort) {
+    case 'Off':
+      return 'minimal';
+    case 'Low':
+      return 'low';
+    case 'Med':
+      return 'medium';
+    case 'High':
+      return 'high';
+    default:
+      return undefined;
+  }
+}
+
+const VALID_GEMINI_MODELS = new Set([
+  'gemini-helium',
+  'gemini-4-neon',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-4-carbon',
+  'gemini-3.5-flash-lite',
+]);
+
+function resolveGeminiModel(requested: string): string {
+  return VALID_GEMINI_MODELS.has(requested) ? requested : 'gemini-helium';
+}
+
+async function* parseSseStream(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal
+): AsyncGenerator<{ event?: string; data: string }, void, unknown> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (!signal.aborted) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const chunks = buffer.split(/\r?\n\r?\n/);
+      buffer = chunks.pop() ?? '';
+
+      for (const chunk of chunks) {
+        let eventName: string | undefined;
+        const dataLines: string[] = [];
+        for (const line of chunk.split(/\r?\n/)) {
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataLines.push(line.slice(5).trim());
+          }
+        }
+        if (dataLines.length > 0) {
+          yield { event: eventName, data: dataLines.join('\n') };
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Google Gemini Adapter — strictly Interactions API (@google/genai >= 2.3.0, steps + response_format).
+ */
+export const googleGeminiAdapter: ProviderAdapter = {
+  id: 'google',
+  async *stream(req, signal) {
+    const start = Date.now();
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!isValidSecret(apiKey)) {
+      yield {
+        type: 'error',
+        code: 'missing_key',
+        provider: 'google',
+        message: 'Google Gemini API key is not configured in Settings > Secrets.',
+      };
+      return;
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+
+    const model = resolveGeminiModel(req.model);
+    const thinking = mapGeminiThinking(req.reasoningEffort);
+    const systemInstruction =
+      req.systemInstruction?.trim() ||
+      'You are Aether, a concise technical assistant inside Aether Deck.';
+
+    try {
+      const stream = await ai.interactions.create({
+        model,
+        input: buildCompositePrompt(req),
+        system_instruction: systemInstruction,
+        ...(thinking ? { generation_config: { thinking_level: thinking } } : {}),
+        ...(req.responseSchema
+          ? {
+              response_format: {
+                type: 'text' as const,
+                mime_type: 'application/json' as const,
+                schema: req.responseSchema,
+              },
+            }
+          : {}),
+        stream: true,
+        store: false,
+      });
+
+      for await (const event of stream) {
+        if (signal.aborted) {
+          yield { type: 'error', code: 'aborted', provider: 'google', message: 'Stream aborted.' };
+          return;
+        }
+        if (event.event_type === 'step.delta') {
+          const delta = event.delta as {
+            type?: string;
+            text?: string;
+            summary?: Array<{ type?: string; text?: string }>;
+            name?: string;
+            id?: string;
+            arguments?: Record<string, unknown>;
+          };
+          if (delta?.type === 'text' && delta.text) {
+            yield { type: 'text', text: delta.text };
+          } else if (delta?.type === 'thought_summary' || delta?.type === 'thought') {
+            const thoughtText =
+              typeof delta.text === 'string'
+                ? delta.text
+                : Array.isArray(delta.summary)
+                ? delta.summary
+                    .filter((c) => c.type === 'text' && typeof c.text === 'string')
+                    .map((c) => c.text)
+                    .join('')
+                : '';
+            if (thoughtText) {
+              yield { type: 'reasoning', text: thoughtText };
+            }
+          } else if (delta?.type === 'function_call' && delta.name) {
+            yield {
+              type: 'tool_call',
+              id: delta.id || `tc-${Date.now()}`,
+              name: delta.name,
+              args: delta.arguments,
+            };
+          }
+        }
+      }
+
+      yield {
+        type: 'done',
+        model,
+        provider: 'google',
+        latencyMs: Date.now() - start,
+      };
+    } catch (err: unknown) {
+      if (signal.aborted) {
+        yield { type: 'error', code: 'aborted', provider: 'google', message: 'Stream aborted.' };
+        return;
+      }
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 500;
+      const message = err instanceof Error ? err.message : 'Gemini Interactions API failed.';
+
+      if (status === 429 || /RESOURCE_EXHAUSTED/i.test(message)) {
+        yield {
+          type: 'error',
+          code: 'quota_429',
+          status: 429,
+          provider: 'google',
+          message: 'Gemini quota or rate limit reached (429). Check Settings > Secrets or retry shortly.',
+        };
+        return;
+      }
+      if (status === 401 || status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(message)) {
+        yield {
+          type: 'error',
+          code: 'missing_key',
+          status,
+          provider: 'google',
+          message: 'Gemini rejected the configured API key. Verify it in Settings > Secrets.',
+        };
+        return;
+      }
+      yield {
+        type: 'error',
+        code: 'upstream',
+        status,
+        provider: 'google',
+        message,
+      };
+    }
+  },
+};
+
+/**
+ * OpenAI Adapter — strictly Responses API (/v1/responses, store: false). Never Assistants API.
+ */
+export const openAiResponsesAdapter: ProviderAdapter = {
+  id: 'openai',
+  async *stream(req, signal) {
+    const start = Date.now();
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!isValidSecret(apiKey)) {
+      yield {
+        type: 'error',
+        code: 'missing_key',
+        provider: 'openai',
+        message: 'OpenAI API key is not configured on the server. Add OPENAI_API_KEY or switch to Google Gemini.',
+      };
+      return;
+    }
+
+    const effortMap: Record<ReasoningEffort, string | undefined> = {
+      Off: 'minimal',
+      Low: 'low',
+      Med: 'medium',
+      High: 'high',
+      Auto: undefined,
+    };
+    const effort = effortMap[req.reasoningEffort ?? 'Auto'];
+
+    try {
+      const response = await fetch('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: req.model || 'o3-mini',
+          instructions: req.systemInstruction || 'You are Aether inside Aether Deck.',
+          input: buildCompositePrompt(req),
+          store: false,
+          stream: true,
+          ...(effort ? { reasoning: { effort } } : {}),
+        }),
+      });
+
+      if (!response.ok || !response.body) {
+        const errText = await response.text().catch(() => '');
+        yield {
+          type: 'error',
+          code: response.status === 429 ? 'quota_429' : response.status === 401 ? 'missing_key' : 'upstream',
+          status: response.status,
+          provider: 'openai',
+          message:
+            response.status === 429
+              ? 'OpenAI rate limit / quota exceeded (429).'
+              : errText || `OpenAI Responses API error (${response.status}).`,
+        };
+        return;
+      }
+
+      for await (const { event, data } of parseSseStream(response.body, signal)) {
+        if (data === '[DONE]') break;
+        try {
+          const parsed = JSON.parse(data);
+          if (
+            (event === 'response.output_text.delta' || parsed.type === 'response.output_text.delta') &&
+            typeof parsed.delta === 'string'
+          ) {
+            yield { type: 'text', text: parsed.delta };
+          } else if (
+            parsed.type === 'response.reasoning_summary_text.delta' &&
+            typeof parsed.delta === 'string'
+          ) {
+            yield { type: 'reasoning', text: parsed.delta };
+          } else if (parsed.type === 'error') {
+            yield {
+              type: 'error',
+              code: 'upstream',
+              provider: 'openai',
+              message: parsed.error?.message || 'OpenAI stream error.',
+            };
+            return;
+          }
+        } catch {
+          // Ignore malformed keepalive chunks
+        }
+      }
+
+      yield { type: 'done', model: req.model, provider: 'openai', latencyMs: Date.now() - start };
+    } catch (err: unknown) {
+      if (signal.aborted) {
+        yield { type: 'error', code: 'aborted', provider: 'openai', message: 'Stream aborted.' };
+        return;
+      }
+      yield {
+        type: 'error',
+        code: 'upstream',
+        provider: 'openai',
+        message: err instanceof Error ? err.message : 'OpenAI request failed.',
+      };
+    }
+  },
+};
+
+/**
+ * Anthropic Adapter — strictly Messages API (/v1/messages, anthropic-version: 2026-10-21, Bearer).
+ * Never sends temperature, top_p, or top_k.
+ */
+export const anthropicMessagesAdapter: ProviderAdapter = {
+  id: 'anthropic',
+  async *stream(req, signal) {
+    const start = Date.now();
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!isValidSecret(apiKey)) {
+      yield {
+        type: 'error',
+        code: 'missing_key',
+        provider: 'anthropic',
+        message: 'Anthropic API key is not configured on the server. Add ANTHROPIC_API_KEY or switch to Google Gemini.',
+      };
+      return;
+    }
+
+    const messages = [
+      ...(req.history ?? []).slice(-10).map((m) => ({ role: m.role, content: m.content })),
+      {
+        role: 'user' as const,
+        content: req.contextNote
+          ? `[Context]\n${req.contextNote}\n\n${req.message}`
+          : req.message,
+      },
+    ];
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          'anthropic-version': '2026-10-21',
+        },
+        body: JSON.stringify({
+          model: req.model || 'claude-3-7-sonnet-20250219',
+          max_tokens: 2048,
+          system: req.systemInstruction || 'You are Aether inside Aether Deck.',
+          messages,
+          stream: true,
+        }),
+      });
+
+      if (!response.ok || !response.body) {
+        const errText = await response.text().catch(() => '');
+        yield {
+          type: 'error',
+          code: response.status === 429 ? 'quota_429' : response.status === 401 ? 'missing_key' : 'upstream',
+          status: response.status,
+          provider: 'anthropic',
+          message:
+            response.status === 429
+              ? 'Anthropic quota / rate limit reached (429).'
+              : errText || `Anthropic Messages API error (${response.status}).`,
+        };
+        return;
+      }
+
+      for await (const { data } of parseSseStream(response.body, signal)) {
+        if (data === '[DONE]') break;
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.type === 'content_block_delta') {
+            if (parsed.delta?.type === 'text_delta' && parsed.delta.text) {
+              yield { type: 'text', text: parsed.delta.text };
+            } else if (parsed.delta?.type === 'thinking_delta' && parsed.delta.thinking) {
+              yield { type: 'reasoning', text: parsed.delta.thinking };
+            }
+          } else if (parsed.type === 'error') {
+            yield {
+              type: 'error',
+              code: 'upstream',
+              provider: 'anthropic',
+              message: parsed.error?.message || 'Anthropic stream error.',
+            };
+            return;
+          }
+        } catch {
+          // Ignore keepalives
+        }
+      }
+
+      yield {
+        type: 'done',
+        model: req.model,
+        provider: 'anthropic',
+        latencyMs: Date.now() - start,
+      };
+    } catch (err: unknown) {
+      if (signal.aborted) {
+        yield { type: 'error', code: 'aborted', provider: 'anthropic', message: 'Stream aborted.' };
+        return;
+      }
+      yield {
+        type: 'error',
+        code: 'upstream',
+        provider: 'anthropic',
+        message: err instanceof Error ? err.message : 'Anthropic request failed.',
+      };
+    }
+  },
+};
+
+function createOpenAiCompatibleAdapter(
+  providerId: 'groq' | 'custom',
+  defaultUrl: string,
+  envKeyName: 'GROQ_API_KEY' | 'CUSTOM_LLM_API_KEY'
+): ProviderAdapter {
+  return {
+    id: providerId,
+    async *stream(req, signal) {
+      const start = Date.now();
+      const apiKey = process.env[envKeyName];
+      if (!isValidSecret(apiKey)) {
+        yield {
+          type: 'error',
+          code: 'missing_key',
+          provider: providerId,
+          message: `${providerId === 'groq' ? 'Groq' : 'Custom endpoint'} API key (${envKeyName}) is not configured on the server.`,
+        };
+        return;
+      }
+
+      const rawBase =
+        providerId === 'custom'
+          ? req.customBaseUrl?.trim() || process.env.CUSTOM_LLM_BASE_URL || defaultUrl
+          : defaultUrl;
+
+      if (providerId === 'custom' && !isSafeExternalUrl(rawBase)) {
+        yield {
+          type: 'error',
+          code: 'invalid_url',
+          provider: 'custom',
+          message: 'Custom endpoint URL must use HTTPS on a public host (private/loopback targets are blocked).',
+        };
+        return;
+      }
+
+      const endpoint = `${rawBase.replace(/\/+$/, '')}/chat/completions`;
+      const messages = [
+        { role: 'system', content: req.systemInstruction || 'You are Aether inside Aether Deck.' },
+        ...(req.history ?? []).slice(-10).map((m) => ({ role: m.role, content: m.content })),
+        {
+          role: 'user',
+          content: req.contextNote
+            ? `[Context]\n${req.contextNote}\n\n${req.message}`
+            : req.message,
+        },
+      ];
+
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: req.model,
+            messages,
+            stream: true,
+          }),
+        });
+
+        if (!response.ok || !response.body) {
+          const errText = await response.text().catch(() => '');
+          yield {
+            type: 'error',
+            code: response.status === 429 ? 'quota_429' : response.status === 401 ? 'missing_key' : 'upstream',
+            status: response.status,
+            provider: providerId,
+            message:
+              response.status === 429
+                ? `${providerId} rate limit / quota exceeded (429).`
+                : errText || `${providerId} endpoint error (${response.status}).`,
+          };
+          return;
+        }
+
+        for await (const { data } of parseSseStream(response.body, signal)) {
+          if (data === '[DONE]') break;
+          try {
+            const parsed = JSON.parse(data);
+            const delta = parsed.choices?.[0]?.delta;
+            if (typeof delta?.content === 'string' && delta.content) {
+              yield { type: 'text', text: delta.content };
+            }
+            if (typeof delta?.reasoning_content === 'string' && delta.reasoning_content) {
+              yield { type: 'reasoning', text: delta.reasoning_content };
+            }
+          } catch {
+            // Ignore keepalives
+          }
+        }
+
+        yield {
+          type: 'done',
+          model: req.model,
+          provider: providerId,
+          latencyMs: Date.now() - start,
+        };
+      } catch (err: unknown) {
+        if (signal.aborted) {
+          yield { type: 'error', code: 'aborted', provider: providerId, message: 'Stream aborted.' };
+          return;
+        }
+        yield {
+          type: 'error',
+          code: 'upstream',
+          provider: providerId,
+          message: err instanceof Error ? err.message : `${providerId} request failed.`,
+        };
+      }
+    },
+  };
+}
+
+export const groqAdapter = createOpenAiCompatibleAdapter(
+  'groq',
+  'https://api.groq.com/openai/v1',
+  'GROQ_API_KEY'
+);
+
+export const customOpenAiAdapter = createOpenAiCompatibleAdapter(
+  'custom',
+  '',
+  'CUSTOM_LLM_API_KEY'
+);
+
+const ADAPTER_REGISTRY: Record<ProviderId, ProviderAdapter> = {
+  google: googleGeminiAdapter,
+  openai: openAiResponsesAdapter,
+  anthropic: anthropicMessagesAdapter,
+  groq: groqAdapter,
+  custom: customOpenAiAdapter,
+};
+
+export function getProviderAdapter(provider: ProviderId): ProviderAdapter {
+  return ADAPTER_REGISTRY[provider] ?? googleGeminiAdapter;
+}
+
+/**
+ * STT Adapter — Cloudflare Workers AI (@cf/openai/whisper-large-v3-turbo) primary,
+ * automatic one-shot failover on HTTP 429 / quota exhaustion to Groq Whisper.
+ */
+export async function transcribeWithFailover(
+  audioBase64: string,
+  mimeType: string,
+  signal: AbortSignal
+): Promise<SttResponse> {
+  const start = Date.now();
+  const audioBytes = Buffer.from(audioBase64, 'base64');
+  const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const cfToken = process.env.CLOUDFLARE_API_TOKEN;
+  const groqKey = process.env.GROQ_API_KEY;
+
+  let shouldFailover = false;
+  let lastError = 'Voice transcription keys are not configured on the server.';
+
+  if (isValidSecret(cfAccount) && isValidSecret(cfToken)) {
+    try {
+      const form = new FormData();
+      form.append('model', '@cf/openai/whisper-large-v3-turbo');
+      form.append('file', new Blob([audioBytes], { type: mimeType }), 'voice.webm');
+
+      const cfRes = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccount)}/ai/v1/audio/transcriptions`,
+        {
+          method: 'POST',
+          signal,
+          headers: { Authorization: `Bearer ${cfToken}` },
+          body: form,
+        }
+      );
+
+      if (cfRes.ok) {
+        const json = (await cfRes.json()) as { text?: string; result?: { text?: string } };
+        const text = json.text || json.result?.text || '';
+        return {
+          text: text.trim(),
+          providerUsed: 'cloudflare',
+          failedOver: false,
+          latencyMs: Date.now() - start,
+        };
+      }
+
+      const bodyText = await cfRes.text().catch(() => '');
+      if (cfRes.status === 429 || /quota|rate.?limit/i.test(bodyText)) {
+        shouldFailover = true;
+        lastError = 'Cloudflare Whisper quota reached (429).';
+      } else {
+        lastError = `Cloudflare Whisper error (${cfRes.status}).`;
+        shouldFailover = true;
+      }
+    } catch (err: unknown) {
+      lastError = err instanceof Error ? err.message : 'Cloudflare STT network error.';
+      shouldFailover = true;
+    }
+  } else {
+    shouldFailover = true;
+  }
+
+  if (shouldFailover && isValidSecret(groqKey)) {
+    const form = new FormData();
+    form.append('model', 'whisper-large-v3-turbo');
+    form.append('file', new Blob([audioBytes], { type: mimeType }), 'voice.webm');
+
+    const groqRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      signal,
+      headers: { Authorization: `Bearer ${groqKey}` },
+      body: form,
+    });
+
+    if (groqRes.ok) {
+      const json = (await groqRes.json()) as { text?: string };
+      return {
+        text: (json.text || '').trim(),
+        providerUsed: 'groq',
+        failedOver: Boolean(isValidSecret(cfAccount) && isValidSecret(cfToken)),
+        latencyMs: Date.now() - start,
+      };
+    }
+
+    const errText = await groqRes.text().catch(() => '');
+    const statusErr = new Error(
+      groqRes.status === 429
+        ? 'Groq Whisper fallback quota reached (429).'
+        : errText || `Groq Whisper failed (${groqRes.status}).`
+    ) as Error & { status?: number };
+    statusErr.status = groqRes.status;
+    throw statusErr;
+  }
+
+  const missingErr = new Error(lastError) as Error & { status?: number };
+  missingErr.status = 503;
+  throw missingErr;
+}

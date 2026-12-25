@@ -1,0 +1,293 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Artifacts Library — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(30, 58, 138, 0.34) 0%, transparent 48%),
+        radial-gradient(circle at 86% 32%, rgba(76, 29, 149, 0.28) 0%, transparent 50%);
+    }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex flex-col">
+    <!-- Slim Top Bar -->
+    <header class="sticky top-0 z-30 px-page-margin pt-gutter-md pb-gutter-sm bg-obsidian/80 backdrop-blur-xl border-b border-outline-variant/40 flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to drawer" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors">
+            <span class="material-symbols-outlined text-title-md">arrow_back</span>
+          </button>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Artifacts Library</h1>
+        </div>
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Search artifacts" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors">
+          <span class="material-symbols-outlined text-title-md">search</span>
+        </button>
+      </div>
+
+      <!-- Filter Chip Tabs -->
+      <div class="flex items-center gap-gutter-xs overflow-x-auto pb-gutter-xs" role="tablist" aria-label="Filter artifacts by type">
+        <button type="button" onclick="filterArtifacts(&#39;all&#39;, this)" class="filter-tab shrink-0 px-gutter-md py-gutter-xs rounded-full bg-gradient-to-r from-sapphire to-amethyst text-obsidian font-label text-label-md font-semibold">All</button>
+        <button type="button" onclick="filterArtifacts(&#39;images&#39;, this)" class="filter-tab shrink-0 px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label text-label-md hover:border-sapphire/60">Images &amp; GIFs</button>
+        <button type="button" onclick="filterArtifacts(&#39;docs&#39;, this)" class="filter-tab shrink-0 px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label text-label-md hover:border-sapphire/60">Documents</button>
+        <button type="button" onclick="filterArtifacts(&#39;data&#39;, this)" class="filter-tab shrink-0 px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label text-label-md hover:border-sapphire/60">Data</button>
+        <button type="button" onclick="filterArtifacts(&#39;scripts&#39;, this)" class="filter-tab shrink-0 px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label text-label-md hover:border-sapphire/60">Scripts</button>
+      </div>
+    </header>
+
+    <!-- Responsive 2-Column Dark Glass Card Grid -->
+    <main class="flex-1 px-page-margin py-gutter-lg pb-gutter-xl">
+      <div class="grid grid-cols-2 gap-gutter-md items-stretch">
+
+        <!-- Card 1: wakelock_chart.png -->
+        <article data-category="images" class="artifact-card h-full p-gutter-sm rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-sm">
+            <!-- Chart Thumbnail -->
+            <div class="w-full h-24 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/40 p-gutter-sm flex items-end justify-between gap-1.5" aria-hidden="true">
+              <div class="w-full h-8 rounded-sm bg-sapphire/50"></div>
+              <div class="w-full h-14 rounded-sm bg-sapphire/75"></div>
+              <div class="w-full h-10 rounded-sm bg-amethyst/60"></div>
+              <div class="w-full h-16 rounded-sm bg-gradient-to-t from-sapphire to-amethyst"></div>
+              <div class="w-full h-6 rounded-sm bg-outline-variant/60"></div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">wakelock_chart.png</h2>
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-body text-body-sm text-on-surface-variant truncate">Kernel Ops</span>
+                <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">01:05</span>
+              </div>
+            </div>
+          </div>
+          <footer class="pt-gutter-xs border-t border-outline-variant/40 flex items-center justify-between text-outline">
+            <button type="button" aria-label="Open wakelock_chart.png" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">open_in_new</span></button>
+            <button type="button" aria-label="Share wakelock_chart.png" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">share</span></button>
+            <button type="button" aria-label="Save wakelock_chart.png" class="hover:text-primary"><span class="material-symbols-outlined text-body-lg">download</span></button>
+            <button type="button" aria-label="Delete wakelock_chart.png" class="hover:text-error"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+          </footer>
+        </article>
+
+        <!-- Card 2: invoice_draft.pdf -->
+        <article data-category="docs" class="artifact-card h-full p-gutter-sm rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="w-full h-24 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/40 flex flex-col items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-headline-lg text-error">picture_as_pdf</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant">PDF · 2 pages</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">invoice_draft.pdf</h2>
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-body text-body-sm text-on-surface-variant truncate">Client Ops</span>
+                <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">Yesterday</span>
+              </div>
+            </div>
+          </div>
+          <footer class="pt-gutter-xs border-t border-outline-variant/40 flex items-center justify-between text-outline">
+            <button type="button" aria-label="Open invoice_draft.pdf" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">open_in_new</span></button>
+            <button type="button" aria-label="Share invoice_draft.pdf" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">share</span></button>
+            <button type="button" aria-label="Save invoice_draft.pdf" class="hover:text-primary"><span class="material-symbols-outlined text-body-lg">download</span></button>
+            <button type="button" aria-label="Delete invoice_draft.pdf" class="hover:text-error"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+          </footer>
+        </article>
+
+        <!-- Card 3: animated_banner.gif -->
+        <article data-category="images" class="artifact-card h-full p-gutter-sm rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="w-full h-24 rounded-DEFAULT bg-gradient-to-br from-cosmic-blue via-cosmic-indigo to-amethyst/60 border border-sapphire/40 flex items-center justify-center relative">
+              <span class="material-symbols-outlined text-headline-lg text-on-surface">gif_box</span>
+              <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-sm bg-obsidian/80 font-mono text-mono-sm text-primary">GIF</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">animated_banner.gif</h2>
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-body text-body-sm text-on-surface-variant truncate">Home Lab</span>
+                <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">Dec 23</span>
+              </div>
+            </div>
+          </div>
+          <footer class="pt-gutter-xs border-t border-outline-variant/40 flex items-center justify-between text-outline">
+            <button type="button" aria-label="Open animated_banner.gif" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">open_in_new</span></button>
+            <button type="button" aria-label="Share animated_banner.gif" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">share</span></button>
+            <button type="button" aria-label="Save animated_banner.gif" class="hover:text-primary"><span class="material-symbols-outlined text-body-lg">download</span></button>
+            <button type="button" aria-label="Delete animated_banner.gif" class="hover:text-error"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+          </footer>
+        </article>
+
+        <!-- Card 4: export_summary.xlsx -->
+        <article data-category="data" class="artifact-card h-full p-gutter-sm rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="w-full h-24 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/40 flex flex-col items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-headline-lg text-success">table_chart</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant">XLSX · 4 sheets</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">export_summary.xlsx</h2>
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-body text-body-sm text-on-surface-variant truncate">Kernel Ops</span>
+                <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">Dec 22</span>
+              </div>
+            </div>
+          </div>
+          <footer class="pt-gutter-xs border-t border-outline-variant/40 flex items-center justify-between text-outline">
+            <button type="button" aria-label="Open export_summary.xlsx" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">open_in_new</span></button>
+            <button type="button" aria-label="Share export_summary.xlsx" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">share</span></button>
+            <button type="button" aria-label="Save export_summary.xlsx" class="hover:text-primary"><span class="material-symbols-outlined text-body-lg">download</span></button>
+            <button type="button" aria-label="Delete export_summary.xlsx" class="hover:text-error"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+          </footer>
+        </article>
+
+        <!-- Card 5: parse_logs.py -->
+        <article data-category="scripts" class="artifact-card h-full p-gutter-sm rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="w-full h-24 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/40 p-gutter-sm overflow-hidden">
+              <pre class="font-mono text-mono-sm text-primary leading-tight overflow-hidden"><code>def parse(raw):
+  return [x for x
+    in raw if x]</code></pre>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">parse_logs.py</h2>
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-body text-body-sm text-on-surface-variant truncate">Kernel Ops</span>
+                <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">Dec 20</span>
+              </div>
+            </div>
+          </div>
+          <footer class="pt-gutter-xs border-t border-outline-variant/40 flex items-center justify-between text-outline">
+            <button type="button" aria-label="Open parse_logs.py" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">open_in_new</span></button>
+            <button type="button" aria-label="Share parse_logs.py" class="hover:text-on-surface"><span class="material-symbols-outlined text-body-lg">share</span></button>
+            <button type="button" aria-label="Save parse_logs.py" class="hover:text-primary"><span class="material-symbols-outlined text-body-lg">download</span></button>
+            <button type="button" aria-label="Delete parse_logs.py" class="hover:text-error"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+          </footer>
+        </article>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function filterArtifacts(category, btn) {
+      document.querySelectorAll('.filter-tab').forEach(tab => {
+        tab.className = 'filter-tab shrink-0 px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label text-label-md hover:border-sapphire/60';
+      });
+      btn.className = 'filter-tab shrink-0 px-gutter-md py-gutter-xs rounded-full bg-gradient-to-r from-sapphire to-amethyst text-obsidian font-label text-label-md font-semibold';
+      document.querySelectorAll('.artifact-card').forEach(card => {
+        card.hidden = category !== 'all' && card.dataset.category !== category;
+      });
+    }
+  </script>
+
+
+</body></html>

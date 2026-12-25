@@ -1,0 +1,392 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCP Connectors &amp; Device Tools — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 15% 12%, rgba(30, 58, 138, 0.34) 0%, transparent 48%),
+        radial-gradient(circle at 88% 35%, rgba(76, 29, 149, 0.28) 0%, transparent 50%),
+        radial-gradient(circle at 45% 88%, rgba(124, 58, 237, 0.16) 0%, transparent 55%);
+    }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex flex-col">
+    <!-- Contextual Top Header -->
+    <header class="sticky top-0 z-30 px-page-margin py-gutter-md bg-obsidian/75 backdrop-blur-xl border-b border-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to chat" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors">
+          <span class="material-symbols-outlined text-title-md">arrow_back</span>
+        </button>
+        <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Connectors &amp; Tools</h1>
+      </div>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-success/30 tabular-nums shrink-0">
+        3/4 Live
+      </span>
+    </header>
+
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-section pb-gutter-xl">
+      <!-- 1. MCP Endpoints Section -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">MCP Endpoints</h2>
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-gradient-to-r from-sapphire to-amethyst text-obsidian font-label text-label-md font-semibold active:scale-95 transition-transform">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+            <span data-design-text-token="label-md">Add Endpoint</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <!-- Server Card 1 (Green) -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0" title="Connected"></span>
+                <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Local Filesystem</h3>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-sapphire/40 tabular-nums shrink-0">8 tools</span>
+              </div>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline truncate">stdio://fs-bridge:9420</p>
+            </div>
+            <button type="button" role="switch" aria-checked="true" aria-label="Toggle Local Filesystem MCP" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+              <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+            </button>
+          </article>
+
+          <!-- Server Card 2 (Amber) -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-warning shrink-0" title="Reconnecting"></span>
+                <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Home Lab Mesh</h3>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-warning px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-warning/40 tabular-nums shrink-0">12 tools</span>
+              </div>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline truncate">wss://tailnet-node:8443/sse</p>
+            </div>
+            <button type="button" role="switch" aria-checked="true" aria-label="Toggle Home Lab Mesh MCP" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+              <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+            </button>
+          </article>
+
+          <!-- Server Card 3 (Red / Disabled) -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-error shrink-0" title="Disconnected"></span>
+                <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">GitHub Repo Bridge</h3>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant/60 tabular-nums shrink-0">6 tools</span>
+              </div>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline truncate">https://mcp.gh-local/v1</p>
+            </div>
+            <button type="button" role="switch" aria-checked="false" aria-label="Toggle GitHub Repo Bridge MCP" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change">
+              <span class="pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change"></span>
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <!-- 2. Unrestricted Android Tools Section -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Unrestricted Android Tools</h2>
+          <span class="material-symbols-outlined text-title-md text-success">android</span>
+        </div>
+
+        <div class="p-gutter-lg rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col gap-gutter-lg">
+          <!-- Tool 1: Shizuku / ADB Shell -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-primary shrink-0">adb</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface truncate">Shizuku / ADB Shell</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Enable Shizuku / ADB Shell" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </div>
+            <label class="flex items-center justify-between pl-8 cursor-pointer">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Confirm before running</span>
+              <button type="button" role="switch" aria-checked="true" onclick="toggleMiniSwitch(this)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-4 w-4 translate-x-4 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </label>
+          </div>
+
+          <div class="h-px bg-outline-variant/40"></div>
+
+          <!-- Tool 2: Accessibility Automation -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-secondary shrink-0">touch_app</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface truncate">Accessibility Automation</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Enable Accessibility Automation" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </div>
+            <label class="flex items-center justify-between pl-8 cursor-pointer">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Confirm before running</span>
+              <button type="button" role="switch" aria-checked="true" onclick="toggleMiniSwitch(this)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-4 w-4 translate-x-4 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </label>
+          </div>
+
+          <div class="h-px bg-outline-variant/40"></div>
+
+          <!-- Tool 3: Intents & Deep Links -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-primary shrink-0">open_in_new</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface truncate">Intents &amp; Deep Links</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Enable Intents &amp; Deep Links" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </div>
+            <label class="flex items-center justify-between pl-8 cursor-pointer">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Confirm before running</span>
+              <button type="button" role="switch" aria-checked="false" onclick="toggleMiniSwitch(this)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-4 w-4 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change"></span>
+              </button>
+            </label>
+          </div>
+
+          <div class="h-px bg-outline-variant/40"></div>
+
+          <!-- Tool 4: Notification Listener -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-outline shrink-0">notifications_active</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface truncate">Notification Listener</span>
+              </div>
+              <button type="button" role="switch" aria-checked="false" aria-label="Enable Notification Listener" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change"></span>
+              </button>
+            </div>
+            <label class="flex items-center justify-between pl-8 cursor-pointer">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Confirm before running</span>
+              <button type="button" role="switch" aria-checked="true" onclick="toggleMiniSwitch(this)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-4 w-4 translate-x-4 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </label>
+          </div>
+
+          <div class="h-px bg-outline-variant/40"></div>
+
+          <!-- Tool 5: Local File System -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-success shrink-0">folder</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface truncate">Local File System</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Enable Local File System" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </div>
+            <label class="flex items-center justify-between pl-8 cursor-pointer">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Confirm before running</span>
+              <button type="button" role="switch" aria-checked="false" onclick="toggleMiniSwitch(this)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-4 w-4 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change"></span>
+              </button>
+            </label>
+          </div>
+
+          <div class="h-px bg-outline-variant/40"></div>
+
+          <!-- Tool 6: Clipboard -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-secondary shrink-0">content_paste</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface truncate">Clipboard</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Enable Clipboard" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change"></span>
+              </button>
+            </div>
+            <label class="flex items-center justify-between pl-8 cursor-pointer">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Confirm before running</span>
+              <button type="button" role="switch" aria-checked="false" onclick="toggleMiniSwitch(this)" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change">
+                <span class="pointer-events-none inline-block h-4 w-4 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change"></span>
+              </button>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Python Environment Card -->
+      <section class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Python Environment</h2>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-secondary">terminal</span>
+              <div>
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">CPython 3.12.4</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline tabular-nums">128 MB RAM · Isolated</p>
+              </div>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-success/30">Ready</span>
+          </header>
+
+          <div class="p-gutter-sm rounded-DEFAULT bg-surface-container-lowest/80 border border-outline-variant/40">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-outline block mb-gutter-xs">Preloaded packages</span>
+            <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary">numpy · pandas · httpx · pycryptodome</p>
+          </div>
+
+          <button data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-DEFAULT bg-error-container/30 border border-error/40 text-error hover:bg-error-container/50 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Reset Sandbox</span>
+          </button>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleSwitch(btn) {
+      const next = btn.getAttribute('aria-checked') !== 'true';
+      btn.setAttribute('aria-checked', String(next));
+      const thumb = btn.querySelector('span');
+      if (next) {
+        btn.className = 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change';
+        thumb.className = 'pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change';
+      } else {
+        btn.className = 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change';
+        thumb.className = 'pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change';
+      }
+    }
+    function toggleMiniSwitch(btn) {
+      const next = btn.getAttribute('aria-checked') !== 'true';
+      btn.setAttribute('aria-checked', String(next));
+      const thumb = btn.querySelector('span');
+      if (next) {
+        btn.className = 'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change';
+        thumb.className = 'pointer-events-none inline-block h-4 w-4 translate-x-4 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change';
+      } else {
+        btn.className = 'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change';
+        thumb.className = 'pointer-events-none inline-block h-4 w-4 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change';
+      }
+    }
+  </script>
+
+
+</body></html>

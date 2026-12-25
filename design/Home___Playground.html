@@ -1,0 +1,262 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home / Playground — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 20% 18%, rgba(30, 58, 138, 0.36) 0%, transparent 50%),
+        radial-gradient(circle at 82% 34%, rgba(76, 29, 149, 0.30) 0%, transparent 52%),
+        radial-gradient(circle at 50% 86%, rgba(124, 58, 237, 0.16) 0%, transparent 55%);
+    }
+    .starfield-dust {
+      background-image:
+        radial-gradient(1px 1px at 28px 42px, rgba(223, 225, 250, 0.22) 50%, transparent 100%),
+        radial-gradient(1px 1px at 104px 132px, rgba(173, 198, 255, 0.18) 50%, transparent 100%),
+        radial-gradient(1.2px 1.2px at 188px 74px, rgba(221, 183, 255, 0.16) 50%, transparent 100%),
+        radial-gradient(1px 1px at 264px 192px, rgba(223, 225, 250, 0.14) 50%, transparent 100%);
+      background-size: 320px 230px;
+    }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex flex-col justify-between overflow-hidden">
+    <!-- Starfield Dust Layer -->
+    <div class="pointer-events-none fixed inset-0 starfield-dust opacity-75 z-0" aria-hidden="true"></div>
+
+    <!-- Slim Top Bar -->
+    <header class="relative z-20 px-page-margin py-gutter-md bg-obsidian/70 backdrop-blur-xl border-b border-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open left-edge navigation drawer" class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors">
+        <span class="material-symbols-outlined text-title-md">menu</span>
+      </button>
+
+      <!-- Centered Active Project / Model Badge -->
+      <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors min-w-0">
+        <span class="w-2 h-2 rounded-full bg-gradient-to-r from-sapphire to-amethyst shrink-0"></span>
+        <span data-design-text-token="label-lg" class="font-title text-label-lg truncate">Kernel Ops</span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant shrink-0">· 3.7</span>
+        <span class="material-symbols-outlined text-body-md text-outline shrink-0">expand_more</span>
+      </button>
+
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open Appearance and Accessibility settings" class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors">
+        <span class="material-symbols-outlined text-title-md">settings</span>
+      </button>
+    </header>
+
+    <!-- Calm Cosmic Canvas with Minimal Glowing Aether Emblem & Quick-Start Chips -->
+    <main class="relative z-10 flex-1 px-page-margin flex flex-col items-center justify-center gap-gutter-xl pb-28">
+      <div class="flex flex-col items-center gap-gutter-md text-center">
+        <div class="relative flex items-center justify-center">
+          <div class="absolute w-24 h-24 rounded-full bg-gradient-to-br from-sapphire/30 to-amethyst/30 blur-xl" aria-hidden="true"></div>
+          <div class="relative w-16 h-16 rounded-full bg-surface/80 backdrop-blur-xl border border-sapphire/50 flex items-center justify-center shadow-lg shadow-cosmic-indigo/40">
+            <span class="material-symbols-outlined text-headline-lg text-primary">auto_awesome</span>
+          </div>
+        </div>
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">
+          Aether Ready
+        </h1>
+        <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">
+          3 MCP · Python 3.12 · Shizuku armed
+        </p>
+      </div>
+
+      <!-- 3 Compact Quick-Start Chips -->
+      <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+        <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" onclick="fillPrompt(&#39;Start a new diagnostic task for &#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-surface/75 backdrop-blur-md border border-outline-variant/60 hover:border-sapphire/60 text-on-surface transition-colors">
+          <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">add_task</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">New Task</span>
+        </button>
+
+        <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" onclick="fillPrompt(&#39;/py &#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-surface/75 backdrop-blur-md border border-outline-variant/60 hover:border-amethyst/60 text-on-surface transition-colors">
+          <span class="material-symbols-outlined text-body-md text-secondary" aria-hidden="true">terminal</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Run Python</span>
+        </button>
+
+        <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" onclick="fillPrompt(&#39;Read the active Android screen and summarize&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-surface/75 backdrop-blur-md border border-outline-variant/60 hover:border-success/60 text-on-surface transition-colors">
+          <span class="material-symbols-outlined text-body-md text-success" aria-hidden="true">visibility</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Read Screen</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- Bottom Pinned Frosted Composer Bar -->
+    <footer class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto px-page-margin pb-gutter-lg pt-gutter-sm bg-gradient-to-t from-obsidian via-obsidian/90 to-transparent">
+      <!-- Compact Attachment Sheet (Documents, Images, Files) -->
+      <div id="home-attachment-sheet" hidden class="mb-gutter-sm p-gutter-md rounded-lg bg-surface/90 backdrop-blur-xl border border-outline-variant/60 grid grid-cols-3 gap-gutter-sm">
+        <button type="button" class="flex flex-col items-center gap-gutter-xs p-gutter-sm rounded-DEFAULT hover:bg-surface-container-low transition-colors">
+          <span class="w-10 h-10 rounded-full bg-cosmic-blue/30 border border-sapphire/40 flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-title-md">description</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Documents</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-gutter-xs p-gutter-sm rounded-DEFAULT hover:bg-surface-container-low transition-colors">
+          <span class="w-10 h-10 rounded-full bg-cosmic-indigo/30 border border-amethyst/40 flex items-center justify-center text-secondary">
+            <span class="material-symbols-outlined text-title-md">image</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Images</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-gutter-xs p-gutter-sm rounded-DEFAULT hover:bg-surface-container-low transition-colors">
+          <span class="w-10 h-10 rounded-full bg-surface-container-high border border-outline-variant/60 flex items-center justify-center text-success">
+            <span class="material-symbols-outlined text-title-md">folder_open</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Files</span>
+        </button>
+      </div>
+
+      <div class="p-gutter-xs rounded-xl bg-surface/80 backdrop-blur-xl border border-outline-variant/70 flex items-end gap-gutter-xs">
+        <button type="button" onclick="toggleHomeSheet()" aria-label="Attach Documents, Images, or Files" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-title-md">attach_file</span>
+        </button>
+
+        <div class="flex-1 min-w-0 py-gutter-xs">
+          <textarea id="home-composer-input" rows="1" placeholder="Message Aether or /run..." oninput="handleHomeInput(this)" class="w-full bg-transparent border-0 p-0 font-body text-body-lg text-on-surface placeholder:text-outline focus:ring-0 resize-none max-h-28 leading-snug"></textarea>
+        </div>
+
+        <button id="home-action-btn" data-component-id="button-icon-gradient" data-component-type="button" data-component-variant="icon" type="button" aria-label="Record voice message" class="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-sapphire to-amethyst text-obsidian flex items-center justify-center shadow-lg shadow-cosmic-indigo/40 active:scale-95 transition-transform duration-state-change">
+          <span id="home-action-icon" class="material-symbols-outlined text-title-md">mic</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function toggleHomeSheet() {
+      const sheet = document.getElementById('home-attachment-sheet');
+      if (sheet) sheet.hidden = !sheet.hidden;
+    }
+    function fillPrompt(text) {
+      const ta = document.getElementById('home-composer-input');
+      ta.value = text;
+      ta.focus();
+      handleHomeInput(ta);
+    }
+    function handleHomeInput(ta) {
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(ta.scrollHeight, 112) + 'px';
+      const icon = document.getElementById('home-action-icon');
+      const btn = document.getElementById('home-action-btn');
+      if (ta.value.trim().length > 0) {
+        icon.textContent = 'arrow_upward';
+        btn.setAttribute('aria-label', 'Send message');
+      } else {
+        icon.textContent = 'mic';
+        btn.setAttribute('aria-label', 'Record voice message');
+      }
+    }
+  </script>
+
+
+</body></html>

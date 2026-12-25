@@ -1,0 +1,347 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Syne";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/syne-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Syne";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/syne-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-500.woff2") format("woff2");
+}
+
+@theme {
+  --color-obsidian: #070812;
+  --color-cosmic-blue: #1e3a8a;
+  --color-cosmic-indigo: #4c1d95;
+  --color-cosmic-violet: #7c3aed;
+  --color-sapphire: #3b82f6;
+  --color-electric-blue: #60a5fa;
+  --color-amethyst: #a855f7;
+  --color-primary: #adc6ff;
+  --color-on-primary: #002e6a;
+  --color-primary-container: #3b82f6;
+  --color-on-primary-container: #1e1e1e;
+  --color-secondary: #ddb7ff;
+  --color-on-secondary: #490080;
+  --color-secondary-container: #a855f7;
+  --color-on-secondary-container: #171717;
+  --color-tertiary: #ffb786;
+  --color-on-tertiary: #502400;
+  --color-background: #070812;
+  --color-on-background: #dfe1fa;
+  --color-surface: #0f1224;
+  --color-surface-container-lowest: #0a0d1f;
+  --color-surface-container-low: #171a2d;
+  --color-surface-container: #1b1e31;
+  --color-surface-container-high: #26293c;
+  --color-surface-container-highest: #313447;
+  --color-on-surface: #dfe1fa;
+  --color-on-surface-variant: #c2c6d6;
+  --color-outline: #8c909f;
+  --color-outline-variant: #3d4263;
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+  --color-success: #4ade80;
+  --color-on-success: #052e16;
+  --color-warning: #fbbf24;
+  --color-on-warning: #451a03;
+
+  --radius-sm: 8px;
+  --radius-DEFAULT: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-sheet: 28px;
+  --radius-full: 9999px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-section: 24px;
+  --spacing-page-margin: 16px;
+
+  --font-display: "Syne", sans-serif;
+  --font-headline: "Syne", sans-serif;
+  --font-title: "Syne", sans-serif;
+  --font-body: "Plus Jakarta Sans", sans-serif;
+  --font-label: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 42px;
+  --text-display-lg-mobile: 28px;
+  --text-display-lg-mobile--line-height: 34px;
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 30px;
+  --text-headline-md: 20px;
+  --text-headline-md--line-height: 26px;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 22px;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 23px;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 21px;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 17px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 18px;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 14px;
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 20px;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+}
+
+:root {
+  --aether-chat-size: 15px;
+  --aether-mono-scale: 1;
+  --aether-starfield-opacity: 0.7;
+  --aether-backdrop-dim: 0.65;
+  --aether-backdrop-blur: 14px;
+}
+
+html,
+body,
+#root {
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: #070812;
+  color: #dfe1fa;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pt-safe {
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.pt-safe-inset {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+.pb-safe-inset {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.cosmic-nebula-bg {
+  background-color: #070812;
+  background-image:
+    radial-gradient(circle at 18% 14%, rgba(30, 58, 138, 0.36) 0%, transparent 48%),
+    radial-gradient(circle at 84% 30%, rgba(76, 29, 149, 0.30) 0%, transparent 52%),
+    radial-gradient(circle at 50% 88%, rgba(124, 58, 237, 0.16) 0%, transparent 56%);
+}
+
+.midnight-void-bg {
+  background-color: #070812;
+  background-image: radial-gradient(circle at 50% 10%, rgba(15, 18, 36, 0.55) 0%, transparent 60%);
+}
+
+.deep-indigo-bg {
+  background-color: #080a1a;
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(23, 26, 45, 0.9) 0%, transparent 50%),
+    radial-gradient(circle at 82% 72%, rgba(76, 29, 149, 0.48) 0%, transparent 55%),
+    radial-gradient(circle at 50% 0%, rgba(30, 58, 138, 0.35) 0%, transparent 50%);
+}
+
+.starfield-dust {
+  background-image:
+    radial-gradient(1px 1px at 28px 42px, rgba(223, 225, 250, 0.28) 50%, transparent 100%),
+    radial-gradient(1px 1px at 104px 132px, rgba(173, 198, 255, 0.22) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 188px 74px, rgba(221, 183, 255, 0.20) 50%, transparent 100%),
+    radial-gradient(1px 1px at 264px 192px, rgba(223, 225, 250, 0.18) 50%, transparent 100%),
+    radial-gradient(1px 1px at 312px 92px, rgba(173, 198, 255, 0.24) 50%, transparent 100%);
+  background-size: 320px 230px;
+}
+
+.aether-chat-text {
+  font-size: var(--aether-chat-size);
+  line-height: 1.55;
+}
+
+.aether-code-text {
+  font-size: calc(12.5px * var(--aether-mono-scale));
+  line-height: 1.55;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes wavePulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.wave-bar {
+  animation: wavePulse 0.9s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes edgeAura {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scaleX(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.02);
+  }
+}
+
+.bottom-edge-aura {
+  animation: edgeAura 2.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes driftSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0);
+  }
+}
+
+.starfield-drift {
+  animation: driftSlow 18s ease-in-out infinite;
+}
+
+@keyframes aetherSpin {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+}
+
+.emblem-glow {
+  animation: aetherSpin 4.2s ease-in-out infinite;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.sheet-enter {
+  animation: sheetSlideUp 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-enter {
+  animation: fadeIn 180ms ease-out forwards;
+}
+
+.high-contrast-mode .aether-glass {
+  border-color: rgba(173, 198, 255, 0.55) !important;
+  color: #f4f6ff !important;
+}
+
+.high-contrast-mode .aether-muted {
+  color: #d6daee !important;
+}
+
+.reduce-motion-mode *,
+.reduce-motion-mode *::before,
+.reduce-motion-mode *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-bar,
+  .bottom-edge-aura,
+  .starfield-drift,
+  .emblem-glow {
+    animation: none !important;
+  }
+}

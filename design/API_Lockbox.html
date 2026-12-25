@@ -1,0 +1,321 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Lockbox — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(30, 58, 138, 0.34) 0%, transparent 48%),
+        radial-gradient(circle at 86% 32%, rgba(76, 29, 149, 0.28) 0%, transparent 50%);
+    }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex flex-col">
+    <!-- Contextual Top Header -->
+    <header class="sticky top-0 z-30 px-page-margin py-gutter-md bg-obsidian/75 backdrop-blur-xl border-b border-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to drawer" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors">
+          <span class="material-symbols-outlined text-title-md">arrow_back</span>
+        </button>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">API Lockbox</h1>
+      </div>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-success/30">
+        Unlocked
+      </span>
+    </header>
+
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-section pb-gutter-xl">
+      <!-- Subtle Security Status Banner -->
+      <div class="px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-low/80 border border-sapphire/40 flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-md text-primary shrink-0">lock</span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">Encrypted Local Storage · Device Keystore</span>
+      </div>
+
+      <!-- LLM Providers Section -->
+      <section class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">LLM Providers</h2>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <!-- Google Gemini (Collapsed Selector Card) -->
+          <article class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <div class="min-w-0">
+                <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Google Gemini</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant truncate">gemini-2.5-pro</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums">118 ms</span>
+              <span class="material-symbols-outlined text-outline text-title-md">expand_more</span>
+            </div>
+          </article>
+
+          <!-- OpenAI (Collapsed Selector Card) -->
+          <article class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-outline shrink-0"></span>
+              <div class="min-w-0">
+                <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">OpenAI</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline truncate">Not configured</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-outline text-title-md shrink-0">expand_more</span>
+          </article>
+
+          <!-- Anthropic Claude (Expanded Card) -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="p-gutter-lg rounded-md bg-surface/75 backdrop-blur-xl border border-sapphire/60 flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Anthropic Claude</h3>
+              </div>
+              <span class="material-symbols-outlined text-primary text-title-md">expand_less</span>
+            </header>
+
+            <!-- Masked API Key Input with Eye-Reveal Toggle -->
+            <label class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">API Key</span>
+              <div class="relative flex items-center">
+                <input id="anthropic-key" type="password" value="sk-ant-api03-a8f9c2e1904b77d2" class="w-full rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 pl-gutter-md pr-10 py-gutter-sm font-mono text-mono-sm text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none">
+                <button type="button" onclick="toggleMask(&#39;anthropic-key&#39;, this)" aria-label="Reveal Anthropic API key" class="absolute right-2.5 text-outline hover:text-on-surface">
+                  <span class="material-symbols-outlined text-title-md">visibility</span>
+                </button>
+              </div>
+            </label>
+
+            <!-- Default Model Dropdown -->
+            <label class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Default model</span>
+              <select class="w-full rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none">
+                <option selected>claude-3-7-sonnet-20250219</option>
+                <option>claude-3-5-haiku-20241022</option>
+              </select>
+            </label>
+
+            <!-- Test Ping Status Button -->
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+              <button type="button" onclick="runPing(this)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-sapphire/50 text-primary hover:bg-surface-container transition-colors">
+                <span class="material-symbols-outlined text-body-md">network_check</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Test Ping</span>
+              </button>
+              <span id="anthropic-ping" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue px-gutter-sm py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant/50 tabular-nums">
+                142 ms
+              </span>
+            </footer>
+          </article>
+
+          <!-- Groq (Collapsed Selector Card) -->
+          <article class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <div class="min-w-0">
+                <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Groq</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant truncate">llama-3.3-70b-versatile</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums">64 ms</span>
+              <span class="material-symbols-outlined text-outline text-title-md">expand_more</span>
+            </div>
+          </article>
+
+          <!-- Custom OpenAI-Compatible Endpoint -->
+          <article class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-warning shrink-0"></span>
+              <div class="min-w-0">
+                <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Custom OpenAI-Compatible</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline truncate">http://100.64.0.12:11434/v1</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-outline text-title-md shrink-0">expand_more</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- Voice-to-Text (STT) Section -->
+      <section class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Voice-to-Text (STT)</h2>
+
+        <!-- Primary: Cloudflare Workers AI Whisper V3 -->
+        <article class="p-gutter-lg rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-title-md text-secondary shrink-0">graphic_eq</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Cloudflare Whisper V3</h3>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-success/30 shrink-0">Primary</span>
+          </header>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Endpoint URL</span>
+            <input type="text" value="https://api.cloudflare.com/client/v4/accounts/.../ai/run/@cf/openai/whisper-large-v3-turbo" class="w-full rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none">
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Account ID</span>
+            <input type="text" value="9f2d8e4b1c7a3056" class="w-full rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none">
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">API Token</span>
+            <div class="relative flex items-center">
+              <input id="cf-token" type="password" value="cf_ai_7b9e31c4f08d22a1" class="w-full rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 pl-gutter-md pr-10 py-gutter-sm font-mono text-mono-sm text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none">
+              <button type="button" onclick="toggleMask(&#39;cf-token&#39;, this)" aria-label="Reveal Cloudflare token" class="absolute right-2.5 text-outline hover:text-on-surface">
+                <span class="material-symbols-outlined text-title-md">visibility</span>
+              </button>
+            </div>
+          </label>
+        </article>
+
+        <!-- Secondary Fallback Slot: Groq Whisper -->
+        <article class="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+            <div class="min-w-0">
+              <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Groq Whisper</h3>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant truncate">whisper-large-v3-turbo · Fallback</p>
+            </div>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">78 ms</span>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleMask(inputId, btn) {
+      const el = document.getElementById(inputId);
+      const icon = btn.querySelector('span');
+      if (el.type === 'password') {
+        el.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        el.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+    function runPing() {
+      const badge = document.getElementById('anthropic-ping');
+      const ms = 128 + Math.floor(Math.random() * 26);
+      badge.textContent = ms + ' ms';
+    }
+  </script>
+
+
+</body></html>

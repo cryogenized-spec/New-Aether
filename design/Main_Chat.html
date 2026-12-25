@@ -1,0 +1,400 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Main Chat — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 15% 12%, rgba(30, 58, 138, 0.34) 0%, transparent 48%),
+        radial-gradient(circle at 88% 28%, rgba(76, 29, 149, 0.28) 0%, transparent 50%),
+        radial-gradient(circle at 50% 85%, rgba(124, 58, 237, 0.16) 0%, transparent 55%);
+    }
+    .starfield-dust {
+      background-image:
+        radial-gradient(1px 1px at 24px 38px, rgba(223, 225, 250, 0.22) 50%, transparent 100%),
+        radial-gradient(1px 1px at 96px 124px, rgba(173, 198, 255, 0.18) 50%, transparent 100%),
+        radial-gradient(1.2px 1.2px at 172px 64px, rgba(221, 183, 255, 0.16) 50%, transparent 100%),
+        radial-gradient(1px 1px at 248px 188px, rgba(223, 225, 250, 0.14) 50%, transparent 100%),
+        radial-gradient(1px 1px at 312px 92px, rgba(173, 198, 255, 0.20) 50%, transparent 100%);
+      background-size: 340px 240px;
+    }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.6; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    .wave-bar { animation: wavePulse 0.9s ease-in-out infinite; transform-origin: center; }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased selection:bg-sapphire/30 selection:text-on-surface">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex flex-col">
+    <!-- Faint Starfield Dust Layer -->
+    <div class="pointer-events-none fixed inset-0 starfield-dust opacity-70 z-0" aria-hidden="true"></div>
+
+    <!-- Slim Top Bar -->
+    <header class="sticky top-0 z-30 px-page-margin py-gutter-md bg-obsidian/75 backdrop-blur-xl border-b border-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation drawer" class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md">menu</span>
+        </button>
+
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors duration-state-change min-w-0">
+          <span class="w-2 h-2 rounded-full bg-gradient-to-r from-sapphire to-amethyst shrink-0"></span>
+          <span data-design-text-token="label-lg" class="font-title text-label-lg truncate">Kernel Ops</span>
+          <span data-design-text-token="label-sm" class="font-mono text-mono-sm text-outline shrink-0">· 3.7</span>
+          <span class="material-symbols-outlined text-body-md text-outline shrink-0">expand_more</span>
+        </button>
+      </div>
+
+      <!-- Active Tool Status Pill -->
+      <button type="button" aria-label="3 MCP servers, Python, and Android tools connected" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low/85 border border-outline-variant/60 text-on-surface shrink-0 hover:border-sapphire/50 transition-colors">
+        <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">3</span>
+        <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">hub</span>
+        <span class="material-symbols-outlined text-body-md text-secondary" aria-hidden="true">terminal</span>
+        <span class="material-symbols-outlined text-body-md text-success" aria-hidden="true">android</span>
+      </button>
+    </header>
+
+    <!-- Chat Area -->
+    <main class="relative z-10 flex-1 px-page-margin py-gutter-lg pb-36 flex flex-col gap-gutter-lg">
+      <!-- Date / Context Marker -->
+      <div class="flex justify-center">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline px-gutter-md py-gutter-xs rounded-full bg-surface/60 border border-outline-variant/40 tabular-nums">
+          Today · 01:04 AM
+        </span>
+      </div>
+
+      <!-- User Message 1 -->
+      <div class="flex justify-end">
+        <div class="max-w-[84%] rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/40 via-surface/85 to-cosmic-indigo/40 border border-sapphire/50 backdrop-blur-md">
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface text-pretty">
+            Pull the last 40 lines of <code class="font-mono text-mono-sm text-primary bg-surface-container-lowest/80 px-1.5 py-0.5 rounded-sm">dumpsys batterystats</code>, find the top wakelock offender, and plot its drain rate in Python.
+          </p>
+        </div>
+      </div>
+
+      <!-- Assistant Message 1 -->
+      <article class="flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-6 h-6 rounded-full bg-gradient-to-br from-sapphire to-amethyst flex items-center justify-center text-obsidian">
+            <span class="material-symbols-outlined text-body-md">auto_awesome</span>
+          </div>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Aether</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">01:04</span>
+        </div>
+
+        <!-- Inline Collapsible Tool Call Chips -->
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" onclick="togglePanel(&#39;intent-details&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface/75 backdrop-blur-md border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md text-success" aria-hidden="true">android</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">Android Intent run</span>
+            <span class="material-symbols-outlined text-body-md text-outline" aria-hidden="true">expand_more</span>
+          </button>
+
+          <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" onclick="togglePanel(&#39;mcp-details&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface/75 backdrop-blur-md border border-outline-variant/60 text-on-surface hover:border-amethyst/60 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md text-secondary" aria-hidden="true">hub</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">MCP queried</span>
+            <span class="material-symbols-outlined text-body-md text-outline" aria-hidden="true">expand_more</span>
+          </button>
+
+          <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" onclick="togglePanel(&#39;terminal-card&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-low/90 border border-sapphire/50 text-primary hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md text-success" aria-hidden="true">terminal</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">Python executed</span>
+            <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">expand_less</span>
+          </button>
+        </div>
+
+        <!-- Collapsible Secondary Tool Details (hidden by default) -->
+        <div id="intent-details" hidden class="p-gutter-md rounded-DEFAULT bg-surface/75 backdrop-blur-xl border border-outline-variant/60 font-mono text-mono-sm text-on-surface-variant">
+          adb shell dumpsys batterystats --charged | tail -n 40 → 2.4 KB captured
+        </div>
+        <div id="mcp-details" hidden class="p-gutter-md rounded-DEFAULT bg-surface/75 backdrop-blur-xl border border-outline-variant/60 font-mono text-mono-sm text-on-surface-variant">
+          mcp://fs-bridge/read_log → /sdcard/Work/logs/wake_history.csv
+        </div>
+
+        <!-- Expandable Mini Terminal Card -->
+        <article id="terminal-card" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 overflow-hidden">
+          <header class="px-gutter-md py-gutter-sm bg-surface-container-lowest/90 border-b border-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-body-md text-primary">terminal</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">analyze_wakelocks.py</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">exit 0 · 42ms</span>
+              <button type="button" onclick="togglePanel(&#39;terminal-body&#39;)" aria-label="Collapse terminal output" class="text-outline hover:text-on-surface">
+                <span class="material-symbols-outlined text-body-md">unfold_less</span>
+              </button>
+            </div>
+          </header>
+          <div id="terminal-body" class="p-gutter-md flex flex-col gap-gutter-sm bg-surface-container-lowest/75">
+            <pre class="font-mono text-mono-sm text-on-surface overflow-x-auto leading-relaxed"><code><span class="text-secondary">import</span> pandas <span class="text-secondary">as</span> pd
+df = pd.read_csv(<span class="text-tertiary">&#34;wake_history.csv&#34;</span>)
+top = df.sort_values(<span class="text-tertiary">&#34;drain_mah&#34;</span>, ascending=<span class="text-primary">False</span>).iloc[<span class="text-primary">0</span>]
+<span class="text-primary">print</span>(<span class="text-tertiary">f&#34;</span>{top.tag}: {top.drain_mah:.1f} mAh ({top.count}x)<span class="text-tertiary">&#34;</span>)</code></pre>
+            <div class="pt-gutter-sm border-t border-outline-variant/40">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline block mb-gutter-xs">stdout</span>
+              <p class="font-mono text-mono-sm text-success tabular-nums">
+                *alarm*:com.net.mesh.sync: 184.6 mAh (312x)
+              </p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Rich Markdown Prose -->
+        <div class="flex flex-col gap-gutter-sm">
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface text-pretty">
+            The top offender is <strong class="font-semibold text-primary">com.net.mesh.sync</strong>, holding <span class="font-mono text-mono-sm text-on-surface tabular-nums">312</span> partial wakelocks and consuming <span class="font-mono text-mono-sm text-warning tabular-nums">184.6 mAh</span> over the last 6 hours.
+          </p>
+          <ul class="flex flex-col gap-gutter-xs pl-gutter-md text-body-md text-on-surface-variant font-body list-disc">
+            <li class="text-pretty">Peak wake spike occurred between <span class="font-mono text-mono-sm text-on-surface tabular-nums">22:15–23:40</span> during background relay polling.</li>
+            <li class="text-pretty">Secondary drain from <code class="font-mono text-mono-sm text-secondary">AudioMix</code> was negligible (<span class="font-mono text-mono-sm tabular-nums">11.2 mAh</span>).</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- User Message 2 -->
+      <div class="flex justify-end">
+        <div class="max-w-[84%] rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/40 via-surface/85 to-cosmic-indigo/40 border border-sapphire/50 backdrop-blur-md">
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface text-pretty">
+            Throttle its background wakeups via Shizuku without killing the foreground VPN tile.
+          </p>
+        </div>
+      </div>
+
+      <!-- Assistant Message 2 (Active response) -->
+      <article class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-6 h-6 rounded-full bg-gradient-to-br from-sapphire to-amethyst flex items-center justify-center text-obsidian">
+            <span class="material-symbols-outlined text-body-md">auto_awesome</span>
+          </div>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Aether</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">01:06</span>
+        </div>
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface text-pretty">
+          Ready to apply <code class="font-mono text-mono-sm text-primary bg-surface-container-low px-1.5 py-0.5 rounded-sm">appops set com.net.mesh.sync WAKE_LOCK ignore</code> while keeping <code class="font-mono text-mono-sm text-secondary">ACTIVATE_VPN</code> allowed. Confirm execution?
+        </p>
+      </article>
+    </main>
+
+    <!-- Bottom Composer Bar (Pinned, Frosted Glass) -->
+    <footer class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto px-page-margin pb-gutter-lg pt-gutter-sm bg-gradient-to-t from-obsidian via-obsidian/90 to-transparent">
+      <!-- Compact Attachment Sheet (Toggleable) -->
+      <div id="attachment-sheet" hidden class="mb-gutter-sm p-gutter-md rounded-lg bg-surface/90 backdrop-blur-xl border border-outline-variant/60 grid grid-cols-4 gap-gutter-sm">
+        <button type="button" class="flex flex-col items-center gap-gutter-xs p-gutter-sm rounded-DEFAULT hover:bg-surface-container-low transition-colors">
+          <span class="w-10 h-10 rounded-full bg-cosmic-blue/30 border border-sapphire/40 flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-title-md">description</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Docs</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-gutter-xs p-gutter-sm rounded-DEFAULT hover:bg-surface-container-low transition-colors">
+          <span class="w-10 h-10 rounded-full bg-cosmic-indigo/30 border border-amethyst/40 flex items-center justify-center text-secondary">
+            <span class="material-symbols-outlined text-title-md">image</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Images</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-gutter-xs p-gutter-sm rounded-DEFAULT hover:bg-surface-container-low transition-colors">
+          <span class="w-10 h-10 rounded-full bg-surface-container-high border border-outline-variant/60 flex items-center justify-center text-on-surface">
+            <span class="material-symbols-outlined text-title-md">photo_camera</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Camera</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-gutter-xs p-gutter-sm rounded-DEFAULT hover:bg-surface-container-low transition-colors">
+          <span class="w-10 h-10 rounded-full bg-surface-container-high border border-outline-variant/60 flex items-center justify-center text-success">
+            <span class="material-symbols-outlined text-title-md">folder_open</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Files</span>
+        </button>
+      </div>
+
+      <!-- Composer Pill -->
+      <div class="p-gutter-xs rounded-xl bg-surface/80 backdrop-blur-xl border border-outline-variant/70 flex items-end gap-gutter-xs">
+        <!-- Left Paperclip Button -->
+        <button type="button" onclick="togglePanel(&#39;attachment-sheet&#39;)" aria-label="Attach files, documents, or images" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-title-md">attach_file</span>
+        </button>
+
+        <!-- Expanding Multi-line Input OR Voice Waveform State -->
+        <div id="composer-input-wrap" class="flex-1 min-w-0 py-gutter-xs">
+          <textarea id="composer-textarea" rows="1" placeholder="Message Aether or /run..." oninput="handleComposerInput(this)" class="w-full bg-transparent border-0 p-0 font-body text-body-lg text-on-surface placeholder:text-outline focus:ring-0 resize-none max-h-28 leading-snug"></textarea>
+        </div>
+
+        <!-- Recording Waveform State (hidden until mic tapped) -->
+        <div id="voice-waveform" hidden class="flex-1 flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">0:08</span>
+          </div>
+          <div class="flex items-center gap-1 h-6" aria-hidden="true">
+            <span class="w-1 h-3 rounded-full bg-sapphire wave-bar" style="animation-delay: 0ms;"></span>
+            <span class="w-1 h-5 rounded-full bg-primary wave-bar" style="animation-delay: 120ms;"></span>
+            <span class="w-1 h-4 rounded-full bg-amethyst wave-bar" style="animation-delay: 240ms;"></span>
+            <span class="w-1 h-6 rounded-full bg-sapphire wave-bar" style="animation-delay: 360ms;"></span>
+            <span class="w-1 h-3 rounded-full bg-secondary wave-bar" style="animation-delay: 480ms;"></span>
+            <span class="w-1 h-5 rounded-full bg-amethyst wave-bar" style="animation-delay: 600ms;"></span>
+            <span class="w-1 h-4 rounded-full bg-primary wave-bar" style="animation-delay: 720ms;"></span>
+          </div>
+          <button type="button" onclick="toggleVoiceMode()" class="text-label-md font-label text-error">Cancel</button>
+        </div>
+
+        <!-- Right Telegram-style Circular Gradient Button (Mic <-> Send Arrow) -->
+        <button id="composer-action-btn" data-component-id="button-icon-gradient" data-component-type="button" data-component-variant="icon" type="button" onclick="handleActionClick()" aria-label="Record voice message" class="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-sapphire to-amethyst text-obsidian flex items-center justify-center shadow-lg shadow-cosmic-indigo/40 active:scale-95 transition-transform duration-state-change">
+          <span id="composer-action-icon" class="material-symbols-outlined text-title-md">mic</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    let voiceActive = false;
+    function togglePanel(id) {
+      const el = document.getElementById(id);
+      if (el) el.hidden = !el.hidden;
+    }
+    function handleComposerInput(ta) {
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(ta.scrollHeight, 112) + 'px';
+      const icon = document.getElementById('composer-action-icon');
+      const btn = document.getElementById('composer-action-btn');
+      if (ta.value.trim().length > 0) {
+        icon.textContent = 'arrow_upward';
+        btn.setAttribute('aria-label', 'Send message');
+      } else {
+        icon.textContent = 'mic';
+        btn.setAttribute('aria-label', 'Record voice message');
+      }
+    }
+    function toggleVoiceMode() {
+      voiceActive = !voiceActive;
+      document.getElementById('composer-input-wrap').hidden = voiceActive;
+      document.getElementById('voice-waveform').hidden = !voiceActive;
+      const icon = document.getElementById('composer-action-icon');
+      icon.textContent = voiceActive ? 'arrow_upward' : 'mic';
+    }
+    function handleActionClick() {
+      const ta = document.getElementById('composer-textarea');
+      if (ta.value.trim().length === 0 && !voiceActive) {
+        toggleVoiceMode();
+      } else if (voiceActive) {
+        toggleVoiceMode();
+      } else {
+        ta.value = '';
+        handleComposerInput(ta);
+      }
+    }
+  </script>
+
+
+</body></html>

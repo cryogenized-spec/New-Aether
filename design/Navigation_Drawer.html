@@ -1,0 +1,266 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Navigation Drawer — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(30, 58, 138, 0.34) 0%, transparent 50%),
+        radial-gradient(circle at 85% 75%, rgba(76, 29, 149, 0.25) 0%, transparent 52%);
+    }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex overflow-hidden">
+    <!-- Slide-out Navigation Drawer Panel -->
+    <aside class="relative z-20 w-[86%] min-h-screen bg-surface/90 backdrop-blur-2xl border-r border-outline-variant/60 flex flex-col justify-between p-page-margin gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <!-- Drawer Brand & Search -->
+        <div class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-7 h-7 rounded-full bg-gradient-to-br from-sapphire to-amethyst flex items-center justify-center text-obsidian">
+                <span class="material-symbols-outlined text-body-md">auto_awesome</span>
+              </div>
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Aether Deck</span>
+            </div>
+            <button type="button" aria-label="Close drawer" class="w-8 h-8 rounded-full flex items-center justify-center text-outline hover:text-on-surface">
+              <span class="material-symbols-outlined text-title-md">close</span>
+            </button>
+          </div>
+
+          <!-- Search Bar -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="relative flex items-center w-full">
+            <span class="sr-only">Search chat history</span>
+            <span aria-hidden="true" class="material-symbols-outlined text-title-md text-outline absolute left-3 pointer-events-none">search</span>
+            <input type="search" placeholder="Search chat history..." class="w-full rounded-full bg-surface-container-lowest/90 border border-outline-variant/60 pl-10 pr-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-outline focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none">
+          </label>
+
+          <!-- New Thread Button with Blue-to-Purple Gradient Border -->
+          <div class="p-0.5 rounded-md bg-gradient-to-r from-sapphire to-amethyst">
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-DEFAULT bg-surface-container-lowest/95 text-on-surface hover:bg-surface-container-low transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">New Thread</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Projects Section -->
+        <section class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="label-md" class="font-label text-label-md text-outline uppercase tracking-wider">Projects</h2>
+            <a href="#manage-projects" class="font-label text-label-sm text-primary hover:underline">Manage</a>
+          </div>
+          <div class="flex flex-col gap-gutter-sm">
+            <a href="#kernel-ops" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="p-gutter-sm rounded-md bg-surface-container-low/80 border border-sapphire/50 flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-DEFAULT bg-gradient-to-br from-sapphire/30 to-amethyst/30 border border-sapphire/50 flex items-center justify-center text-primary">
+                  <span class="material-symbols-outlined text-title-md">terminal</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-gutter-xs">
+                    <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Kernel Ops</h3>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary px-1.5 rounded-sm bg-cosmic-indigo/40 border border-amethyst/40" title="System Prompt active">SP</span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">14 threads</p>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-outline text-body-md shrink-0">chevron_right</span>
+            </a>
+
+            <a href="#home-lab" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="p-gutter-sm rounded-md bg-surface/60 border border-outline-variant/60 hover:border-sapphire/50 transition-colors flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-DEFAULT bg-surface-container-high border border-outline-variant/60 flex items-center justify-center text-secondary">
+                  <span class="material-symbols-outlined text-title-md">dns</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-gutter-xs">
+                    <h3 data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">Home Lab</h3>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary px-1.5 rounded-sm bg-cosmic-indigo/40 border border-amethyst/40" title="System Prompt active">SP</span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">8 threads</p>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-outline text-body-md shrink-0">chevron_right</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Recent Threads Grouped by Today / Yesterday / Specific Date (Dec 23) -->
+        <section class="flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="label-sm" class="font-label text-label-sm text-outline uppercase tracking-wider">Today</h2>
+            <a href="#t1" class="px-gutter-sm py-gutter-sm rounded-DEFAULT bg-surface-container-low/90 border border-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+              <span class="text-on-surface font-body text-body-md truncate">Battery wakelock drain audit</span>
+              <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">01:06</span>
+            </a>
+            <a href="#t2" class="px-gutter-sm py-gutter-sm rounded-DEFAULT hover:bg-surface-container-low/60 flex items-center justify-between gap-gutter-sm">
+              <span class="text-on-surface-variant font-body text-body-md truncate">ADB wireless bridge script</span>
+              <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">00:18</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="label-sm" class="font-label text-label-sm text-outline uppercase tracking-wider">Yesterday</h2>
+            <a href="#t3" class="px-gutter-sm py-gutter-sm rounded-DEFAULT hover:bg-surface-container-low/60 flex items-center justify-between gap-gutter-sm">
+              <span class="text-on-surface-variant font-body text-body-md truncate">Tailscale exit node latency</span>
+              <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">22:45</span>
+            </a>
+            <a href="#t4" class="px-gutter-sm py-gutter-sm rounded-DEFAULT hover:bg-surface-container-low/60 flex items-center justify-between gap-gutter-sm">
+              <span class="text-on-surface-variant font-body text-body-md truncate">Parse Termux SQLite backups</span>
+              <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">14:12</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="label-sm" class="font-label text-label-sm text-outline uppercase tracking-wider">Dec 23</h2>
+            <a href="#t5" class="px-gutter-sm py-gutter-sm rounded-DEFAULT hover:bg-surface-container-low/60 flex items-center justify-between gap-gutter-sm">
+              <span class="text-on-surface-variant font-body text-body-md truncate">Shizuku intent deep-link map</span>
+              <span class="font-mono text-mono-sm text-electric-blue tabular-nums shrink-0">19:30</span>
+            </a>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bottom Quick-Links Rail: Library, API Lockbox, MCP Tools, Settings -->
+      <nav aria-label="System tools" class="pt-gutter-md border-t border-outline-variant/50 grid grid-cols-4 gap-gutter-xs">
+        <a href="#library" class="flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-DEFAULT bg-surface-container-low/70 border border-outline-variant/40 hover:border-sapphire/50 transition-colors text-center">
+          <span class="material-symbols-outlined text-title-md text-primary">perm_media</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface leading-tight">Library</span>
+        </a>
+        <a href="#lockbox" class="flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-DEFAULT bg-surface-container-low/70 border border-outline-variant/40 hover:border-amethyst/50 transition-colors text-center">
+          <span class="material-symbols-outlined text-title-md text-secondary">key</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface leading-tight">Lockbox</span>
+        </a>
+        <a href="#mcp" class="flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-DEFAULT bg-surface-container-low/70 border border-outline-variant/40 hover:border-success/50 transition-colors text-center">
+          <span class="material-symbols-outlined text-title-md text-success">hub</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface leading-tight">MCP</span>
+        </a>
+        <a href="#settings" class="flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-DEFAULT bg-surface-container-low/70 border border-outline-variant/40 hover:border-sapphire/50 transition-colors text-center">
+          <span class="material-symbols-outlined text-title-md text-on-surface-variant">settings</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface leading-tight">Settings</span>
+        </a>
+      </nav>
+    </aside>
+
+    <!-- Dimmed Background Peek of Main Chat -->
+    <div class="flex-1 bg-obsidian/70 backdrop-blur-sm flex flex-col justify-between p-gutter-sm opacity-40 pointer-events-none" aria-hidden="true">
+      <div class="w-8 h-8 rounded-full bg-surface border border-outline-variant/40"></div>
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-sapphire to-amethyst"></div>
+    </div>
+  </div>
+
+
+</body></html>

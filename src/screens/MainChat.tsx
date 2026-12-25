@@ -1,0 +1,549 @@
+import { useEffect, useRef, useState } from 'react';
+import { ComposerBar } from '../components/ComposerBar';
+import { Icon } from '../components/Icon';
+import { InlineErrorBanner } from '../components/InlineErrorBanner';
+import { MarkdownText } from '../components/MarkdownText';
+import { runPython } from '../services/pythonBridge';
+import type {
+  ChatMessage,
+  ChatThread,
+  FieldToolId,
+  InlineBannerState,
+  ProjectConfig,
+} from '../types';
+
+interface MainChatProps {
+  thread: ChatThread;
+  activeProject: ProjectConfig;
+  modelShortLabel: string;
+  mcpLiveCount: number;
+  isStreaming: boolean;
+  isOffline: boolean;
+  bannerError: InlineBannerState | null;
+  onDismissBanner: () => void;
+  onOpenLockbox: () => void;
+  onOpenHistoryDrawer: () => void;
+  onOpenSettingsDrawer: () => void;
+  onOpenInferenceSheet: () => void;
+  onOpenConnectors: () => void;
+  onOpenQuickInvoke: () => void;
+  onOpenFieldTool: (toolId: FieldToolId) => void;
+  onSendMessage: (text: string, attachments: string[]) => void;
+  onStopStreaming: () => void;
+  onResolveConfirmation: (
+    messageId: string,
+    decision: 'approved_once' | 'always_allowed' | 'denied'
+  ) => void;
+  onBannerError: (banner: InlineBannerState) => void;
+  onToast: (msg: string) => void;
+}
+
+function SyntaxPython({ code }: { code: string }) {
+  const lines = code.split('\n');
+  return (
+    <pre className="max-w-full font-mono aether-code-text text-on-surface overflow-x-auto leading-relaxed">
+      <code>
+        {lines.map((line, i) => {
+          const highlighted = line.split(
+            /(\bimport\b|\bas\b|\bFalse\b|\bTrue\b|\bprint\b|\blambda\b|"[^"]*"|f"[^"]*")/g
+          );
+          return (
+            <div key={i}>
+              {highlighted.map((part, j) => {
+                if (part === 'import' || part === 'as' || part === 'lambda') {
+                  return (
+                    <span key={j} className="text-secondary">
+                      {part}
+                    </span>
+                  );
+                }
+                if (part === 'False' || part === 'True' || part === 'print') {
+                  return (
+                    <span key={j} className="text-primary">
+                      {part}
+                    </span>
+                  );
+                }
+                if ((part.startsWith('"') || part.startsWith('f"')) && part.endsWith('"')) {
+                  return (
+                    <span key={j} className="text-tertiary">
+                      {part}
+                    </span>
+                  );
+                }
+                return <span key={j}>{part}</span>;
+              })}
+            </div>
+          );
+        })}
+      </code>
+    </pre>
+  );
+}
+
+function AssistantMessageBlock({
+  message,
+  onResolveConfirmation,
+  onOpenLockbox,
+  onOpenFieldTool,
+  onToast,
+}: {
+  message: ChatMessage;
+  onResolveConfirmation: (
+    messageId: string,
+    decision: 'approved_once' | 'always_allowed' | 'denied'
+  ) => void;
+  onOpenLockbox: () => void;
+  onOpenFieldTool: (toolId: FieldToolId) => void;
+  onToast: (msg: string) => void;
+}) {
+  const [openToolIds, setOpenToolIds] = useState<string[]>(() =>
+    (message.tools ?? []).filter((t) => t.defaultOpen).map((t) => t.id)
+  );
+  const [terminalCollapsed, setTerminalCollapsed] = useState(false);
+  const [reasoningOpen, setReasoningOpen] = useState(false);
+  const [liveStdout, setLiveStdout] = useState<string | null>(null);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+
+  const toggleTool = (id: string) => {
+    setOpenToolIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const showTerminal =
+    message.terminal &&
+    (!message.tools || openToolIds.includes('tool-python') || openToolIds.length === 0);
+
+  const handleRerunPython = async () => {
+    if (!message.terminal) return;
+    const result = await runPython(message.terminal.code);
+    setLiveStdout(result.stdout);
+    setLiveStatus(`exit ${result.exitCode} · ${result.durationMs}ms`);
+    onToast(`Executed ${message.terminal.filename} via runPython()`);
+  };
+
+  return (
+    <article className="flex flex-col gap-gutter-sm min-w-0 max-w-full">
+      <div className="flex items-center gap-gutter-sm flex-wrap">
+        <div className="w-6 h-6 rounded-full bg-gradient-to-br from-sapphire to-amethyst flex items-center justify-center text-obsidian shrink-0">
+          <Icon name="auto_awesome" className="text-body-md" />
+        </div>
+        <span className="font-title text-title-md text-on-surface">Aether</span>
+        <span className="font-mono text-mono-sm text-electric-blue tabular-nums">
+          {message.timestamp}
+        </span>
+        {message.latencyMs !== undefined && (
+          <span className="font-mono text-mono-sm text-outline tabular-nums">
+            · {message.latencyMs}ms
+          </span>
+        )}
+      </div>
+
+      {/* Collapsible Reasoning Trace */}
+      {message.reasoning && (
+        <div className="flex flex-col gap-gutter-xs max-w-full">
+          <button
+            type="button"
+            onClick={() => setReasoningOpen((prev) => !prev)}
+            className="self-start min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-surface/75 border border-outline-variant/60 text-secondary font-mono text-mono-sm active:scale-95 transition-transform cursor-pointer"
+          >
+            <Icon name="psychology" className="text-body-sm" />
+            <span>Reasoning trace</span>
+            <Icon name={reasoningOpen ? 'expand_less' : 'expand_more'} className="text-body-sm" />
+          </button>
+          {reasoningOpen && (
+            <div className="max-w-full overflow-x-auto p-gutter-md rounded-DEFAULT bg-surface/70 border border-amethyst/35 font-mono text-mono-sm text-on-surface-variant whitespace-pre-wrap break-words">
+              {message.reasoning}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Inline Collapsible Tool Call Chips (44px min height, max-w-full scroll-safe) */}
+      {message.tools && message.tools.length > 0 && (
+        <div className="flex flex-col gap-gutter-xs max-w-full">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full">
+            {message.tools.map((tool) => {
+              const isOpen = openToolIds.includes(tool.id);
+              const iconColor =
+                tool.accent === 'success'
+                  ? 'text-success'
+                  : tool.accent === 'secondary'
+                  ? 'text-secondary'
+                  : 'text-primary';
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => {
+                    if (tool.fieldToolId) {
+                      onOpenFieldTool(tool.fieldToolId);
+                    } else {
+                      toggleTool(tool.id);
+                    }
+                  }}
+                  className={`min-h-[44px] max-w-full inline-flex items-center gap-1.5 px-3 rounded-full backdrop-blur-md border transition-colors cursor-pointer ${
+                    tool.fieldToolId
+                      ? 'bg-sapphire/15 border-sapphire/55 text-primary'
+                      : isOpen
+                      ? 'bg-surface-container-low/95 border-sapphire/50 text-primary'
+                      : 'bg-surface/75 border-outline-variant/60 text-on-surface'
+                  }`}
+                >
+                  <Icon name={tool.icon} className={`text-body-md shrink-0 ${iconColor}`} />
+                  <span className="font-mono text-mono-sm truncate">{tool.label}</span>
+                  <Icon
+                    name={
+                      tool.fieldToolId
+                        ? 'open_in_new'
+                        : isOpen
+                        ? 'expand_less'
+                        : 'expand_more'
+                    }
+                    className={`text-body-md shrink-0 ${
+                      tool.fieldToolId || isOpen ? 'text-primary' : 'text-outline'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {message.tools
+            .filter((tool) => tool.id !== 'tool-python' && openToolIds.includes(tool.id))
+            .map((tool) => (
+              <div
+                key={`${tool.id}-detail`}
+                className="max-w-full overflow-x-auto p-gutter-md rounded-DEFAULT bg-surface/75 backdrop-blur-xl border border-outline-variant/60 font-mono text-mono-sm text-on-surface-variant break-all aether-glass"
+              >
+                {tool.detail}
+              </div>
+            ))}
+        </div>
+      )}
+
+      {/* Expandable Python Stdout Card */}
+      {message.terminal && showTerminal && (
+        <article className="max-w-full rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 overflow-hidden aether-glass">
+          <header className="pl-gutter-md pr-1 bg-surface-container-lowest/90 border-b border-outline-variant/40 flex items-center justify-between gap-2 min-h-[44px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <Icon name="terminal" className="text-body-md text-primary shrink-0" />
+              <span className="font-mono text-mono-sm text-on-surface truncate">
+                {message.terminal.filename}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleRerunPython()}
+                className="min-h-[44px] px-2.5 font-mono text-mono-sm text-primary active:opacity-75 cursor-pointer"
+              >
+                Re-run
+              </button>
+              <button
+                type="button"
+                onClick={() => setTerminalCollapsed((prev) => !prev)}
+                aria-label={terminalCollapsed ? 'Expand terminal output' : 'Collapse terminal output'}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-on-surface-variant cursor-pointer"
+              >
+                <Icon
+                  name={terminalCollapsed ? 'unfold_more' : 'unfold_less'}
+                  className="text-title-md"
+                />
+              </button>
+            </div>
+          </header>
+          {!terminalCollapsed && (
+            <div className="p-gutter-md flex flex-col gap-gutter-sm bg-surface-container-lowest/75 max-w-full overflow-x-auto">
+              <SyntaxPython code={message.terminal.code} />
+              <div className="pt-gutter-sm border-t border-outline-variant/40 max-w-full overflow-x-auto">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="font-mono text-mono-sm text-outline">stdout</span>
+                  <span className="font-mono text-mono-sm text-success tabular-nums">
+                    {liveStatus ?? message.terminal.statusText}
+                  </span>
+                </div>
+                <p className="font-mono text-mono-sm text-success tabular-nums whitespace-pre-wrap break-words">
+                  {liveStdout ?? message.terminal.stdout}
+                </p>
+              </div>
+            </div>
+          )}
+        </article>
+      )}
+
+      {/* Rich Markdown Prose or Inline Error Card */}
+      {message.isError ? (
+        <div className="max-w-full p-gutter-md rounded-md bg-error-container/30 border border-error/45 text-on-error-container flex flex-col gap-2">
+          <div className="font-body aether-chat-text break-words">{message.content}</div>
+          {(message.errorCode === 'missing_key' || message.errorCode === 'quota_429') && (
+            <button
+              type="button"
+              onClick={onOpenLockbox}
+              className="self-start min-h-[44px] px-4 rounded-full bg-surface-container-lowest/90 border border-sapphire/50 font-label text-label-md text-primary cursor-pointer"
+            >
+              Open API Lockbox
+            </button>
+          )}
+        </div>
+      ) : (
+        message.content && <MarkdownText text={message.content} />
+      )}
+
+      {/* Elevated Shizuku / ADB Confirmation Card */}
+      {message.confirmation && (
+        <section
+          aria-label="Shizuku elevated command confirmation"
+          className="max-w-full p-gutter-md rounded-md bg-surface/85 backdrop-blur-xl border border-sapphire/50 flex flex-col gap-gutter-sm aether-glass"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <Icon name="shield" className="text-title-md text-warning shrink-0 mt-0.5" />
+              <span className="font-title text-label-lg text-on-surface break-words">
+                {message.confirmation.summary}
+              </span>
+            </div>
+            <span
+              className={`font-mono text-mono-sm shrink-0 ${
+                message.confirmation.status === 'pending'
+                  ? 'text-warning'
+                  : message.confirmation.status === 'denied'
+                  ? 'text-error'
+                  : 'text-success'
+              }`}
+            >
+              {message.confirmation.status === 'pending'
+                ? 'Pending'
+                : message.confirmation.status === 'approved_once'
+                ? 'Approved'
+                : message.confirmation.status === 'always_allowed'
+                ? 'Allowed'
+                : 'Denied'}
+            </span>
+          </div>
+
+          <code className="block max-w-full overflow-x-auto p-gutter-sm rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/50 font-mono text-mono-sm text-primary break-all">
+            {message.confirmation.command}
+          </code>
+
+          {message.confirmation.status === 'pending' && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => onResolveConfirmation(message.id, 'approved_once')}
+                className="min-h-[44px] px-4 rounded-full bg-gradient-to-r from-sapphire to-amethyst text-obsidian font-label text-label-md font-semibold active:scale-95 transition-transform cursor-pointer"
+              >
+                Approve Once
+              </button>
+              <button
+                type="button"
+                onClick={() => onResolveConfirmation(message.id, 'always_allowed')}
+                className="min-h-[44px] px-4 rounded-full bg-surface-container-low border border-sapphire/50 text-primary font-label text-label-md active:scale-95 transition-transform cursor-pointer"
+              >
+                Always Allow
+              </button>
+              <button
+                type="button"
+                onClick={() => onResolveConfirmation(message.id, 'denied')}
+                className="min-h-[44px] px-4 rounded-full bg-error-container/30 border border-error/40 text-error font-label text-label-md active:scale-95 transition-transform cursor-pointer"
+              >
+                Deny
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </article>
+  );
+}
+
+export function MainChat({
+  thread,
+  activeProject,
+  modelShortLabel,
+  mcpLiveCount,
+  isStreaming,
+  isOffline,
+  bannerError,
+  onDismissBanner,
+  onOpenLockbox,
+  onOpenHistoryDrawer,
+  onOpenSettingsDrawer,
+  onOpenInferenceSheet,
+  onOpenConnectors,
+  onOpenQuickInvoke,
+  onOpenFieldTool,
+  onSendMessage,
+  onStopStreaming,
+  onResolveConfirmation,
+  onBannerError,
+  onToast,
+}: MainChatProps) {
+  const [draft, setDraft] = useState('');
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [thread.messages.length, isStreaming]);
+
+  return (
+    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+      {/* Slim Safe-Area Top Bar (strictly non-overflowing at 360px, 44x44 tap targets) */}
+      <header className="shrink-0 z-20 px-3 pt-safe pb-2 bg-obsidian/80 backdrop-blur-xl border-b border-outline-variant/40 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onOpenHistoryDrawer}
+          aria-label="Open left history drawer"
+          className="min-w-[44px] min-h-[44px] w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-full bg-surface/80 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer"
+        >
+          <Icon name="menu" className="text-title-md" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenInferenceSheet}
+          className="flex-1 min-w-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 rounded-full bg-surface/80 border border-outline-variant/60 text-on-surface active:scale-[0.99] transition-transform cursor-pointer aether-glass"
+        >
+          <span className="w-2 h-2 rounded-full bg-gradient-to-r from-sapphire to-amethyst shrink-0" />
+          <span className="font-title text-label-lg truncate whitespace-nowrap">
+            {activeProject.name}
+          </span>
+          <span className="font-mono text-mono-sm text-electric-blue shrink-0">
+            · {modelShortLabel}
+          </span>
+          <Icon name="expand_more" className="text-body-md text-outline shrink-0" />
+        </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenQuickInvoke}
+            aria-label="Open Quick-Invoke Overlay"
+            className="min-w-[44px] min-h-[44px] w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-full bg-surface/80 border border-outline-variant/60 text-primary active:scale-95 transition-transform cursor-pointer"
+          >
+            <Icon name="layers" className="text-title-md" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSettingsDrawer}
+            aria-label="Open right settings drawer"
+            className="min-w-[44px] min-h-[44px] w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-full bg-surface/80 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer"
+          >
+            <Icon name="settings" className="text-title-md" />
+          </button>
+        </div>
+      </header>
+
+      {/* Scrollable Chat Thread */}
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4">
+        <div className="w-full flex flex-col gap-4 pb-4">
+          <InlineErrorBanner
+            banner={bannerError}
+            isOffline={isOffline}
+            onOpenLockbox={onOpenLockbox}
+            onDismiss={onDismissBanner}
+          />
+
+          {/* Compact Thread Context Bar (Timestamp + One-Tap MCP/Tools Trigger) */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-mono-sm text-outline tabular-nums truncate">
+              {thread.group === 'Today'
+                ? `Today · ${thread.lastResponseAt}`
+                : `${thread.group} · ${thread.lastResponseAt}`}
+            </span>
+            <button
+              type="button"
+              onClick={onOpenConnectors}
+              aria-label={`${mcpLiveCount} MCP servers, Python, and Android tools connected`}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/85 border border-outline-variant/60 text-on-surface shrink-0 active:scale-95 transition-transform cursor-pointer"
+            >
+              <span className="w-2 h-2 rounded-full bg-success shrink-0" />
+              <span className="font-mono text-mono-sm tabular-nums">{mcpLiveCount}</span>
+              <Icon name="hub" className="text-body-md text-primary" />
+              <Icon name="terminal" className="text-body-md text-secondary" />
+              <Icon name="android" className="text-body-md text-success" />
+            </button>
+          </div>
+
+          {/* Compact Callable Field Tool Chips (Bubble Level, OCR Reader, QR Scanner) */}
+          <div
+            aria-label="Field Utility Tools"
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 max-w-full"
+          >
+            {(
+              [
+                { id: 'bubble_level', label: 'Bubble Level', icon: 'gauge', color: 'text-primary' },
+                { id: 'ocr_reader', label: 'OCR Reader', icon: 'scan_text', color: 'text-secondary' },
+                { id: 'qr_scanner', label: 'QR Scan', icon: 'qr_code', color: 'text-electric-blue' },
+              ] as Array<{ id: FieldToolId; label: string; icon: string; color: string }>
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => onOpenFieldTool(chip.id)}
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface/80 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer aether-glass"
+              >
+                <Icon name={chip.icon} className={`text-body-md shrink-0 ${chip.color}`} />
+                <span className="font-mono text-mono-sm whitespace-nowrap">{chip.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {thread.messages.map((msg) =>
+            msg.role === 'user' ? (
+              <div key={msg.id} className="flex justify-end max-w-full">
+                <div className="max-w-[88%] min-w-0 rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/45 via-surface/85 to-cosmic-indigo/45 border border-sapphire/50 backdrop-blur-md overflow-x-auto">
+                  <MarkdownText text={msg.content} />
+                </div>
+              </div>
+            ) : (
+              <AssistantMessageBlock
+                key={msg.id}
+                message={msg}
+                onResolveConfirmation={onResolveConfirmation}
+                onOpenLockbox={onOpenLockbox}
+                onOpenFieldTool={onOpenFieldTool}
+                onToast={onToast}
+              />
+            )
+          )}
+
+          {isStreaming && (
+            <div className="flex items-center gap-gutter-sm text-on-surface-variant">
+              <div className="flex items-center gap-1 h-5" aria-label="Streaming response">
+                {[0, 120, 240, 360].map((delay, idx) => (
+                  <span
+                    key={delay}
+                    className={`w-1 rounded-full wave-bar ${
+                      idx % 2 === 0 ? 'h-4 bg-sapphire' : 'h-3 bg-amethyst'
+                    }`}
+                    style={{ animationDelay: `${delay}ms` }}
+                  />
+                ))}
+              </div>
+              <span className="font-mono text-mono-sm text-outline">
+                Streaming · tap Stop to abort
+              </span>
+            </div>
+          )}
+
+          <div ref={bottomRef} />
+        </div>
+      </main>
+
+      <ComposerBar
+        value={draft}
+        onChange={setDraft}
+        onSend={onSendMessage}
+        onStopStreaming={onStopStreaming}
+        onSwipeUpComposer={onOpenInferenceSheet}
+        isStreaming={isStreaming}
+        onAttach={(name) => onToast(`Attached ${name}`)}
+        onBannerError={onBannerError}
+        onToast={onToast}
+        pinned
+      />
+    </div>
+  );
+}

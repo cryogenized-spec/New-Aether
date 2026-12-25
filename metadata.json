@@ -1,0 +1,6 @@
+{
+  "name": "Aether Deck",
+  "description": "A cosmic obsidian AI workspace featuring project-scoped system prompts, MCP connector controls, artifacts library, quick-invoke overlay, and live Gemini chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

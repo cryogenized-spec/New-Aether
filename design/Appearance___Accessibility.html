@@ -1,0 +1,283 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Appearance &amp; Accessibility — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(30, 58, 138, 0.34) 0%, transparent 48%),
+        radial-gradient(circle at 86% 32%, rgba(76, 29, 149, 0.28) 0%, transparent 50%);
+    }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex flex-col">
+    <!-- Contextual Top Header -->
+    <header class="sticky top-0 z-30 px-page-margin py-gutter-md bg-obsidian/75 backdrop-blur-xl border-b border-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to settings" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface/75 border border-outline-variant/60 text-on-surface hover:border-sapphire/60 transition-colors">
+          <span class="material-symbols-outlined text-title-md">arrow_back</span>
+        </button>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Appearance</h1>
+      </div>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-sapphire/40">
+        Dark Only
+      </span>
+    </header>
+
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-section pb-gutter-xl">
+      <!-- 1. Backdrop Card -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col gap-gutter-lg">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-primary">wallpaper</span>
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Backdrop</h2>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">Obsidian Nebula</span>
+        </header>
+
+        <!-- Horizontal Preset Swatches -->
+        <div class="grid grid-cols-4 gap-gutter-sm">
+          <button type="button" class="flex flex-col items-center gap-gutter-xs group">
+            <div class="w-full h-14 rounded-DEFAULT bg-gradient-to-br from-cosmic-blue via-cosmic-indigo to-obsidian border-2 border-sapphire"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface text-center leading-tight">Obsidian Nebula</span>
+          </button>
+
+          <button type="button" class="flex flex-col items-center gap-gutter-xs group">
+            <div class="w-full h-14 rounded-DEFAULT bg-obsidian border border-outline-variant/70 hover:border-sapphire/60"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant text-center leading-tight">Midnight Void</span>
+          </button>
+
+          <button type="button" class="flex flex-col items-center gap-gutter-xs group">
+            <div class="w-full h-14 rounded-DEFAULT overflow-hidden border border-outline-variant/70 hover:border-amethyst/60">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrC-s9Vq7IjWg22aA3M8tTwSTuN0duEMMu9ZxaVrVuY-MbkGxVE5CpAR8-xgDibxpvgAA92ctX3aJlFvmbMJQ_FuKDS3vh5paFCFEExNN7GX9lktii5xbnkSYHYyp3aqgqYwYjyfeIQ9hwdLPFRqoZgCd_vi8z8vDrxjRW95orJd4uKZgHjjpu3rM5BLQe7yODEaYmbzWLWTQCQf6vUO0mff_iYoOpa2EqFrDp6_AgAhb46zCIznaunYKw" alt="OVA Corridor preset" class="w-full h-full object-cover" data-stitch-original-src="cb689db293084034===../../uploads/image-216a9f.png">
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant text-center leading-tight">OVA Corridor</span>
+          </button>
+
+          <button type="button" class="flex flex-col items-center gap-gutter-xs group">
+            <div class="w-full h-14 rounded-DEFAULT bg-gradient-to-br from-surface-container-low via-cosmic-indigo/60 to-obsidian border border-outline-variant/70 hover:border-sapphire/60"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant text-center leading-tight">Deep Indigo</span>
+          </button>
+        </div>
+
+        <!-- Upload Custom Backdrop Button -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-DEFAULT bg-surface-container-lowest/95 border border-outline-variant/60 hover:border-sapphire/60 text-on-surface transition-colors">
+          <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">upload_file</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Upload Custom Backdrop</span>
+        </button>
+
+        <!-- Starfield Opacity Slider -->
+        <label class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Starfield opacity</span>
+            <span id="starfield-val" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums">70%</span>
+          </div>
+          <input type="range" min="0" max="100" value="70" oninput="document.getElementById(&#39;starfield-val&#39;).textContent = this.value + &#39;%&#39;" class="w-full accent-sapphire bg-surface-container-high rounded-full h-1.5 cursor-pointer">
+        </label>
+
+        <!-- Backdrop Dim / Blur Slider -->
+        <label class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Backdrop dim &amp; blur</span>
+            <span id="blur-val" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums">65%</span>
+          </div>
+          <input type="range" min="0" max="100" value="65" oninput="document.getElementById(&#39;blur-val&#39;).textContent = this.value + &#39;%&#39;" class="w-full accent-amethyst bg-surface-container-high rounded-full h-1.5 cursor-pointer">
+        </label>
+      </section>
+
+      <!-- 2. Readability & Motion Card -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col gap-gutter-lg">
+        <header class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md text-secondary">accessibility_new</span>
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Readability &amp; Motion</h2>
+        </header>
+
+        <!-- Global Chat Text-Size Slider + Live Mini Message Preview -->
+        <div class="flex flex-col gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Global chat text size</span>
+              <span id="chat-size-val" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums">15 px</span>
+            </div>
+            <input type="range" min="13" max="19" value="15" oninput="updateChatPreview(this.value)" class="w-full accent-sapphire bg-surface-container-high rounded-full h-1.5 cursor-pointer">
+          </label>
+
+          <!-- Live Mini Message Preview -->
+          <div class="p-gutter-md rounded-DEFAULT bg-surface-container-lowest/85 border border-outline-variant/50 flex flex-col gap-gutter-xs">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline">Live preview</span>
+            <p id="chat-preview-text" class="font-body text-body-lg text-on-surface">
+              Shizuku daemon ready. Latency is <span class="font-mono text-mono-sm text-primary">14 ms</span>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Monospace Code-Block Scale Slider -->
+        <label class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Monospace code-block scale</span>
+            <span id="mono-scale-val" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums">100%</span>
+          </div>
+          <input type="range" min="85" max="125" value="100" oninput="document.getElementById(&#39;mono-scale-val&#39;).textContent = this.value + &#39;%&#39;" class="w-full accent-amethyst bg-surface-container-high rounded-full h-1.5 cursor-pointer">
+        </label>
+
+        <div class="h-px bg-outline-variant/40"></div>
+
+        <!-- High-Contrast Toggle -->
+        <label data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="flex items-center justify-between gap-gutter-md cursor-pointer">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">High-Contrast Mode</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Crisper 1px borders and boosted text luminance.</span>
+          </div>
+          <button type="button" role="switch" aria-checked="false" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change">
+            <span class="pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change"></span>
+          </button>
+        </label>
+
+        <!-- Reduce Motion Toggle -->
+        <label data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="flex items-center justify-between gap-gutter-md cursor-pointer">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Reduce Motion</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Pauses starfield drift and button morph animations.</span>
+          </div>
+          <button type="button" role="switch" aria-checked="false" onclick="toggleSwitch(this)" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change">
+            <span class="pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change"></span>
+          </button>
+        </label>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function updateChatPreview(px) {
+      document.getElementById('chat-size-val').textContent = px + ' px';
+      document.getElementById('chat-preview-text').style.fontSize = px + 'px';
+    }
+    function toggleSwitch(btn) {
+      const next = btn.getAttribute('aria-checked') !== 'true';
+      btn.setAttribute('aria-checked', String(next));
+      const thumb = btn.querySelector('span');
+      if (next) {
+        btn.className = 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-sapphire/60 bg-gradient-to-r from-sapphire to-amethyst transition-colors duration-state-change';
+        thumb.className = 'pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-surface transition-transform duration-state-change';
+      } else {
+        btn.className = 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-state-change';
+        thumb.className = 'pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-0.5 rounded-full bg-on-surface-variant transition-transform duration-state-change';
+      }
+    }
+  </script>
+
+
+</body></html>

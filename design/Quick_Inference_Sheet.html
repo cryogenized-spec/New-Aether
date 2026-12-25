@@ -1,0 +1,367 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quick Inference Sheet — Aether Deck</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f1a643a63d749cd2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian': '#070812',
+        'cosmic-blue': '#1E3A8A',
+        'cosmic-indigo': '#4C1D95',
+        'cosmic-violet': '#7C3AED',
+        'sapphire': '#3B82F6',
+        'electric-blue': '#60A5FA',
+        'amethyst': '#A855F7',
+        'primary': '#ADC6FF',
+        'on-primary': '#002E6A',
+        'primary-container': '#3B82F6',
+        'on-primary-container': '#1E1E1E',
+        'secondary': '#DDB7FF',
+        'on-secondary': '#490080',
+        'secondary-container': '#A855F7',
+        'on-secondary-container': '#171717',
+        'tertiary': '#FFB786',
+        'on-tertiary': '#502400',
+        'background': '#070812',
+        'on-background': '#DFE1FA',
+        'surface': '#0F1224',
+        'surface-container-lowest': '#0A0D1F',
+        'surface-container-low': '#171A2D',
+        'surface-container': '#1B1E31',
+        'surface-container-high': '#26293C',
+        'surface-container-highest': '#313447',
+        'on-surface': '#DFE1FA',
+        'on-surface-variant': '#C2C6D6',
+        'outline': '#8C909F',
+        'outline-variant': '#3D4263',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Syne"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .cosmic-bg {
+      background-color: #070812;
+      background-image:
+        radial-gradient(circle at 18% 14%, rgba(30, 58, 138, 0.34) 0%, transparent 48%),
+        radial-gradient(circle at 86% 32%, rgba(76, 29, 149, 0.28) 0%, transparent 50%),
+        radial-gradient(circle at 50% 90%, rgba(124, 58, 237, 0.20) 0%, transparent 55%);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="cosmic-bg text-on-background font-body antialiased">
+  <div class="relative min-h-screen w-full max-w-md mx-auto flex flex-col justify-end overflow-hidden">
+
+    <!-- Dimmed Underlying Main Chat View -->
+    <div class="absolute inset-0 z-0 flex flex-col justify-between p-page-margin pointer-events-none select-none" aria-hidden="true">
+      <!-- Simulated Top Bar -->
+      <header class="flex items-center justify-between py-gutter-sm">
+        <span class="material-symbols-outlined text-title-md text-on-surface-variant">menu</span>
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface/75 border border-sapphire/50">
+          <span class="w-2 h-2 rounded-full bg-gradient-to-r from-sapphire to-amethyst"></span>
+          <span class="font-title text-label-lg text-on-surface">Kernel Ops · 3.7</span>
+          <span class="material-symbols-outlined text-body-md text-outline">expand_more</span>
+        </div>
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface/75 border border-outline-variant/60">
+          <span class="w-2 h-2 rounded-full bg-success"></span>
+          <span class="font-mono text-mono-sm text-on-surface-variant">3</span>
+        </div>
+      </header>
+
+      <!-- Simulated Chat Thread Behind Scrim -->
+      <div class="flex-1 flex flex-col gap-gutter-md py-gutter-lg">
+        <div class="self-end max-w-[82%] p-gutter-md rounded-md rounded-br-sm bg-surface-container-low/80 border border-sapphire/40">
+          <p class="font-body text-body-md text-on-surface">
+            Check wakelock spikes on wlan_rx_wake over the last 6 hours.
+          </p>
+        </div>
+
+        <div class="max-w-[90%] flex flex-col gap-gutter-sm">
+          <div class="inline-flex items-center gap-gutter-xs self-start px-gutter-sm py-gutter-xs rounded-full bg-surface/75 border border-outline-variant/60">
+            <span class="material-symbols-outlined text-body-md text-primary">terminal</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">Python executed · 142ms</span>
+          </div>
+          <p class="font-body text-body-md text-on-surface-variant">
+            Peak wake count occurred at 02:14 UTC during background mDNS discovery.
+          </p>
+        </div>
+      </div>
+
+      <!-- Simulated Bottom Composer Hint -->
+      <div class="h-14 rounded-xl bg-surface/75 border border-outline-variant/50"></div>
+    </div>
+
+    <!-- Dark Frosted Scrim -->
+    <div class="absolute inset-0 z-10 bg-obsidian/65 backdrop-blur-sm pointer-events-none" aria-hidden="true"></div>
+
+    <!-- Quick Inference Bottom Sheet (~48% height, 28px top corners, dark frosted obsidian glass) -->
+    <section aria-label="Quick Inference Sheet" style="border-top-left-radius: 28px; border-top-right-radius: 28px;" class="relative z-20 w-full bg-surface/85 backdrop-blur-2xl border-t border-x border-outline-variant/70 px-page-margin pt-gutter-sm pb-gutter-xl flex flex-col gap-gutter-lg shadow-2xl shadow-cosmic-indigo/40">
+      <!-- Centered Top Drag Pill -->
+      <div class="flex justify-center pt-gutter-xs">
+        <div class="w-10 h-1 rounded-full bg-outline/60" aria-label="Swipe down to close Quick Inference Sheet"></div>
+      </div>
+
+      <!-- Sheet Header -->
+      <header class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">tune</span>
+          <h1 data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Quick Inference</h1>
+        </div>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue px-gutter-sm py-0.5 rounded-full bg-surface-container-lowest/90 border border-outline-variant/60 shrink-0">
+          ↑ Composer
+        </span>
+      </header>
+
+      <!-- 1. Vendor Selector Row -->
+      <div class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Vendor</span>
+        <div id="vendor-row" role="tablist" aria-label="Model vendor" class="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar pb-gutter-xs">
+          <button type="button" role="tab" aria-selected="false" data-vendor="google" onclick="selectVendor(&#39;google&#39;)" class="vendor-pill shrink-0 px-gutter-sm py-gutter-xs rounded-full font-label text-label-md bg-surface-container-low/90 border border-outline-variant/60 text-on-surface-variant hover:border-sapphire/60 transition-colors">
+            Google
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-vendor="openai" onclick="selectVendor(&#39;openai&#39;)" class="vendor-pill shrink-0 px-gutter-sm py-gutter-xs rounded-full font-label text-label-md bg-surface-container-low/90 border border-outline-variant/60 text-on-surface-variant hover:border-sapphire/60 transition-colors">
+            OpenAI
+          </button>
+          <button type="button" role="tab" aria-selected="true" data-vendor="anthropic" onclick="selectVendor(&#39;anthropic&#39;)" class="vendor-pill shrink-0 px-gutter-sm py-gutter-xs rounded-full font-label text-label-md font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian shadow-sm shadow-sapphire/30 transition-colors">
+            Anthropic
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-vendor="groq" onclick="selectVendor(&#39;groq&#39;)" class="vendor-pill shrink-0 px-gutter-sm py-gutter-xs rounded-full font-label text-label-md bg-surface-container-low/90 border border-outline-variant/60 text-on-surface-variant hover:border-sapphire/60 transition-colors">
+            Groq
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-vendor="custom" onclick="selectVendor(&#39;custom&#39;)" class="vendor-pill shrink-0 px-gutter-sm py-gutter-xs rounded-full font-label text-label-md bg-surface-container-low/90 border border-outline-variant/60 text-on-surface-variant hover:border-sapphire/60 transition-colors">
+            Custom
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Model Selector Row -->
+      <div class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <label for="model-select" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Model</label>
+          <span id="model-badge" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-blue tabular-nums whitespace-nowrap">
+            200K · 78 tok/s
+          </span>
+        </div>
+        <div class="relative">
+          <select id="model-select" onchange="onModelChange()" class="w-full appearance-none rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/70 px-gutter-md py-gutter-sm pr-10 font-mono text-mono-md text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none">
+            <option value="claude-3-7-sonnet" data-badge="200K · 78 tok/s" selected>claude-3-7-sonnet</option>
+            <option value="claude-3-5-haiku" data-badge="200K · 145 tok/s">claude-3-5-haiku</option>
+          </select>
+          <span class="material-symbols-outlined text-title-md text-outline pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true">expand_more</span>
+        </div>
+      </div>
+
+      <!-- 3. Reasoning Effort Control -->
+      <div class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Reasoning effort</span>
+          <span id="effort-status" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary">Auto</span>
+        </div>
+        <div role="radiogroup" aria-label="Reasoning effort" class="grid grid-cols-5 gap-gutter-xs p-1 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60">
+          <button type="button" role="radio" aria-checked="false" data-effort="Off" onclick="selectEffort(this)" class="effort-btn py-gutter-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors">
+            Off
+          </button>
+          <button type="button" role="radio" aria-checked="false" data-effort="Low" onclick="selectEffort(this)" class="effort-btn py-gutter-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors">
+            Low
+          </button>
+          <button type="button" role="radio" aria-checked="false" data-effort="Med" onclick="selectEffort(this)" class="effort-btn py-gutter-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors">
+            Med
+          </button>
+          <button type="button" role="radio" aria-checked="false" data-effort="High" onclick="selectEffort(this)" class="effort-btn py-gutter-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors">
+            High
+          </button>
+          <button type="button" role="radio" aria-checked="true" data-effort="Auto" onclick="selectEffort(this)" class="effort-btn py-gutter-xs rounded-sm font-label text-label-md font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian transition-colors">
+            Auto
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. Default Persistence Footer -->
+      <footer class="pt-gutter-sm border-t border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+        <!-- Left Toggle: Remember last used -->
+        <label class="inline-flex items-center gap-gutter-sm cursor-pointer min-w-0">
+          <div class="relative inline-flex items-center shrink-0">
+            <input type="checkbox" checked class="sr-only peer" aria-label="Remember last used">
+            <div class="w-10 h-5 rounded-full bg-surface-container-high border border-outline-variant peer-checked:bg-gradient-to-r peer-checked:from-sapphire peer-checked:to-amethyst peer-checked:border-transparent transition-colors"></div>
+            <div class="absolute left-0.5 w-4 h-4 rounded-full bg-on-surface peer-checked:translate-x-5 peer-checked:bg-obsidian transition-transform"></div>
+          </div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">Remember last used</span>
+        </label>
+
+        <!-- Right Action Button: Set as Default / Default ✓ -->
+        <button id="default-btn" type="button" onclick="pinAsDefault()" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full font-label text-label-md font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian shadow-sm shadow-sapphire/30 transition-all">
+          <span>Default ✓</span>
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <script>
+    const VENDOR_MODELS = {
+      google: [
+        { id: 'gemini-2.5-pro', badge: '1M · 92 tok/s' },
+        { id: 'gemini-2.5-flash', badge: '1M · 185 tok/s' }
+      ],
+      openai: [
+        { id: 'o3-mini', badge: '200K · 88 tok/s' },
+        { id: 'gpt-4.1', badge: '128K · 96 tok/s' }
+      ],
+      anthropic: [
+        { id: 'claude-3-7-sonnet', badge: '200K · 78 tok/s' },
+        { id: 'claude-3-5-haiku', badge: '200K · 145 tok/s' }
+      ],
+      groq: [
+        { id: 'llama-3.3-70b-versatile', badge: '128K · 290 tok/s' },
+        { id: 'deepseek-r1-distill-70b', badge: '128K · 240 tok/s' }
+      ],
+      custom: [
+        { id: 'local-qwen-2.5-coder', badge: '32K · 54 tok/s' },
+        { id: 'vllm-mistral-small', badge: '64K · 68 tok/s' }
+      ]
+    };
+
+    let currentVendor = 'anthropic';
+    let currentModel = 'claude-3-7-sonnet';
+    let currentEffort = 'Auto';
+    let pinnedDefault = { vendor: 'anthropic', model: 'claude-3-7-sonnet', effort: 'Auto' };
+
+    function syncDefaultButton() {
+      const btn = document.getElementById('default-btn');
+      const isDefault =
+        currentVendor === pinnedDefault.vendor &&
+        currentModel === pinnedDefault.model &&
+        currentEffort === pinnedDefault.effort;
+
+      if (isDefault) {
+        btn.className = 'shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full font-label text-label-md font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian shadow-sm shadow-sapphire/30 transition-all';
+        btn.innerHTML = '<span>Default ✓</span>';
+      } else {
+        btn.className = 'shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full font-label text-label-md bg-surface-container-low/90 border border-sapphire/60 text-primary hover:border-amethyst transition-all';
+        btn.innerHTML = '<span>Set as Default</span>';
+      }
+    }
+
+    function selectVendor(vendor) {
+      currentVendor = vendor;
+      document.querySelectorAll('.vendor-pill').forEach((pill) => {
+        const active = pill.dataset.vendor === vendor;
+        pill.setAttribute('aria-selected', active ? 'true' : 'false');
+        pill.className = active
+          ? 'vendor-pill shrink-0 px-gutter-sm py-gutter-xs rounded-full font-label text-label-md font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian shadow-sm shadow-sapphire/30 transition-colors'
+          : 'vendor-pill shrink-0 px-gutter-sm py-gutter-xs rounded-full font-label text-label-md bg-surface-container-low/90 border border-outline-variant/60 text-on-surface-variant hover:border-sapphire/60 transition-colors';
+      });
+
+      const select = document.getElementById('model-select');
+      const models = VENDOR_MODELS[vendor];
+      select.innerHTML = models
+        .map((m, idx) => `<option value="${m.id}" data-badge="${m.badge}" ${idx === 0 ? 'selected' : ''}>${m.id}</option>`)
+        .join('');
+      onModelChange();
+    }
+
+    function onModelChange() {
+      const select = document.getElementById('model-select');
+      const selectedOption = select.options[select.selectedIndex];
+      currentModel = selectedOption.value;
+      document.getElementById('model-badge').textContent = selectedOption.dataset.badge;
+      syncDefaultButton();
+    }
+
+    function selectEffort(btn) {
+      currentEffort = btn.dataset.effort;
+      document.getElementById('effort-status').textContent = currentEffort;
+      document.querySelectorAll('.effort-btn').forEach((item) => {
+        const active = item === btn;
+        item.setAttribute('aria-checked', active ? 'true' : 'false');
+        item.className = active
+          ? 'effort-btn py-gutter-xs rounded-sm font-label text-label-md font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian transition-colors'
+          : 'effort-btn py-gutter-xs rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors';
+      });
+      syncDefaultButton();
+    }
+
+    function pinAsDefault() {
+      pinnedDefault = { vendor: currentVendor, model: currentModel, effort: currentEffort };
+      syncDefaultButton();
+    }
+  </script>
+
+
+</body></html>
