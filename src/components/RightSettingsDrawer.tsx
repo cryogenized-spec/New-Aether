@@ -226,6 +226,8 @@ export function RightSettingsDrawer({
   const [backendStatus, setBackendStatus] = useState('Not checked');
   const [checkingBackend, setCheckingBackend] = useState(false);
   const [backendReady, setBackendReady] = useState(false);
+  const [localWakeBusy, setLocalWakeBusy] = useState(false);
+  const [localWakeStatus, setLocalWakeStatus] = useState('');
   const checkBackend = async () => {
     setCheckingBackend(true); setBackendReady(false);
     try {
@@ -341,8 +343,6 @@ export function RightSettingsDrawer({
     }
   };
 
-  const [localWakeBusy, setLocalWakeBusy] = useState(false);
-  const [localWakeStatus, setLocalWakeStatus] = useState('');
   const wakeLocal = async () => {
     setLocalWakeBusy(true); setLocalWakeStatus('Requesting desktop model startup…');
     try {
