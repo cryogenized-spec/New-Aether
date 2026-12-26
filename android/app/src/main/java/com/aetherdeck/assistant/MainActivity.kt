@@ -73,6 +73,11 @@ class MainActivity : AppCompatActivity() {
         loadFromIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) webView.evaluateJavascript("window.dispatchEvent(new Event('mother-resume'))", null)
+    }
+
     override fun onDestroy() {
         webFilePicker.cancel()
         AssistContextStore.unregisterWebView(webView)
@@ -117,6 +122,10 @@ class MainActivity : AppCompatActivity() {
             when {
                 host == "tool" && path in setOf("bubble_level", "ocr_reader", "qr_scanner") -> {
                     targetBuilder.appendQueryParameter("tool", path)
+                }
+                host == "mother" -> {
+                    targetBuilder.appendQueryParameter("tab", data?.getQueryParameter("tab"))
+                    targetBuilder.appendQueryParameter("id", data?.getQueryParameter("id"))
                 }
                 host == "assist" -> {
                     targetBuilder.appendQueryParameter("mode", "assist")

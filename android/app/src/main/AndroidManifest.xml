@@ -3,6 +3,7 @@
 
     <!-- Network & Core Hardware Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -28,7 +29,9 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Aether.Obsidian"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="true">
+
+        <service android:name=".MotherBaseAlertJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
 
         <!-- Main Full-Screen Aether Deck Activity -->
         <activity

@@ -65,7 +65,7 @@ object AetherWebViewFactory {
         }
 
         webView.addJavascriptInterface(nativeBridge, "AetherNative")
-        webView.addJavascriptInterface(AetherInboxJsBridge(), "AetherAndroidInbox")
+        // Inbox access belongs exclusively to Mother Base.
 
         fun trusted(uri: Uri): Boolean = uri.scheme == "https" && uri.host == ASSET_HOST &&
             (uri.port == -1 || uri.port == 443) && uri.userInfo == null
