@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private val webFilePicker = WebFilePicker(this)
 
     private var pendingPermission: ((Boolean) -> Unit)? = null
     private val permissionLauncher = registerForActivityResult(
@@ -39,6 +40,7 @@ class MainActivity : AppCompatActivity() {
             webView = webView,
             transparent = false,
             nativeBridge = bridge,
+            filePicker = webFilePicker::open,
             requestPermissions = { perms, result -> runOnUiThread {
                 if (pendingPermission != null) result(false)
                 else {
@@ -72,6 +74,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        webFilePicker.cancel()
         AssistContextStore.unregisterWebView(webView)
         webView.destroy()
         super.onDestroy()

@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
  */
 class AssistActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private val webFilePicker = WebFilePicker(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,7 +24,8 @@ class AssistActivity : AppCompatActivity() {
             context = this,
             webView = webView,
             transparent = true,
-            nativeBridge = bridge
+            nativeBridge = bridge,
+            filePicker = webFilePicker::open
         )
         setContentView(webView)
         AssistContextStore.registerWebView(webView)
@@ -31,6 +33,7 @@ class AssistActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        webFilePicker.cancel()
         AssistContextStore.unregisterWebView(webView)
         webView.destroy()
         super.onDestroy()

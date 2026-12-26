@@ -11,6 +11,8 @@ import android.net.Uri
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
+import android.widget.Toast
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -29,7 +31,8 @@ object AetherWebViewFactory {
         webView: WebView,
         transparent: Boolean,
         nativeBridge: AetherNativeBridge,
-        requestPermissions: ((Array<String>, (Boolean) -> Unit) -> Unit)? = null
+        requestPermissions: ((Array<String>, (Boolean) -> Unit) -> Unit)? = null,
+        filePicker: ((ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean)? = null
     ) {
         // Vite emits root-relative /assets, /icons and /src/assets URLs.
         // Serve the packaged public directory as the origin root, just as the web build expects.
@@ -116,6 +119,24 @@ object AetherWebViewFactory {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams
+            ): Boolean {
+                val uri = view.url?.let { Uri.parse(it) }
+                if (uri == null || !trusted(uri) || uri.path != "/index.html") {
+                    callback.onReceiveValue(null)
+                    return true
+                }
+                if (filePicker == null) {
+                    callback.onReceiveValue(null)
+                    Toast.makeText(context, "Expand Aether to select a file.", Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                return filePicker.invoke(callback, params)
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 if (!trusted(request.origin) || request.resources.any {
                     it != PermissionRequest.RESOURCE_VIDEO_CAPTURE && it != PermissionRequest.RESOURCE_AUDIO_CAPTURE
