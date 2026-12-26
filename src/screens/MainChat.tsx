@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ComposerBar } from '../components/ComposerBar';
+import { SystemStatus } from '../components/SystemStatus';
 import { Icon } from '../components/Icon';
 import { InlineErrorBanner } from '../components/InlineErrorBanner';
 import { MarkdownText } from '../components/MarkdownText';
@@ -445,20 +446,16 @@ export function MainChat({
             onDismiss={onDismissBanner}
           />
 
-          {/* Compact Thread Context Bar (Timestamp + One-Tap MCP/Tools Trigger) */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-mono-sm text-outline tabular-nums truncate">
-              {thread.group === 'Today'
-                ? `Today · ${thread.lastResponseAt}`
-                : `${thread.group} · ${thread.lastResponseAt}`}
-            </span>
+          {/* Expandable live status, retaining direct access to MCP settings */}
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <SystemStatus offline={isOffline} streaming={isStreaming} mcpCount={mcpLiveCount} />
             <button
               type="button"
               onClick={onOpenConnectors}
               aria-label={`${mcpLiveCount} MCP relay connections`}
               className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/85 border border-outline-variant/60 text-on-surface shrink-0 active:scale-95 transition-transform cursor-pointer"
             >
-              <span className="w-2 h-2 rounded-full bg-success shrink-0" />
+              <span className={"w-2 h-2 rounded-full shrink-0 " + (mcpLiveCount > 0 ? "bg-success" : "bg-outline")} />
               <span className="font-mono text-mono-sm tabular-nums">{mcpLiveCount}</span>
               <Icon name="hub" className="text-body-md text-primary" />
               <Icon name="terminal" className="text-body-md text-secondary" />

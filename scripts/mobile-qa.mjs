@@ -15,6 +15,32 @@ const checks=[];
 async function check(name,fn){try{await fn();checks.push(name);console.log('PASS',name);}catch(e){console.log('FAIL',name,e.message.slice(0,300));process.exitCode=1;}}
 await page.goto(origin);await page.waitForTimeout(950);
 await check('Mobile app renders',async()=>{assert.equal(await page.title(),'Aether Deck');assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth),true);});
+await check('System status long press, live metrics and collapse',async()=>{
+ const button=page.getByRole('button',{name:'System status',exact:true});
+ await button.waitFor();assert.equal(await button.getAttribute('aria-expanded'),'false');
+ const box=await button.boundingBox();const cdp=await context.newCDPSession(page);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+ await page.waitForTimeout(650);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await page.getByRole('region',{name:'System status details'}).waitFor();
+ assert.equal(await button.getAttribute('aria-expanded'),'true');
+ await page.getByText(/2 provider credential\(s\) configured/).waitFor();
+ await page.getByText('Browser frame rate',{exact:true}).waitFor();
+ await page.getByText('RAM estimate',{exact:true}).waitFor();
+ assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth),true);
+ await button.click();assert.equal(await button.getAttribute('aria-expanded'),'false');
+ await cdp.detach();
+});
+await check('Weather is explicit, rounded and correctly labelled',async()=>{
+ const button=page.getByRole('button',{name:'System status',exact:true});await button.click();
+ await context.grantPermissions(['geolocation']);await context.setGeolocation({latitude:-26.1234,longitude:28.5678});
+ let weatherUrl;
+ await page.route('https://api.open-meteo.com/**',async r=>{weatherUrl=new URL(r.request().url());await r.fulfill({json:{current:{temperature_2m:23,surface_pressure:855,relative_humidity_2m:51,wind_speed_10m:8}}});});
+ await page.getByRole('button',{name:'Use approximate location'}).click();
+ await page.getByText('855 hPa',{exact:true}).waitFor();
+ assert.equal(weatherUrl.searchParams.get('latitude'),'-26.1');assert.equal(weatherUrl.searchParams.get('longitude'),'28.6');
+ await button.click();assert.equal(await button.getAttribute('aria-expanded'),'false');
+});
 await check('Inference controls',async()=>{await page.getByRole('button',{name:/Kernel Ops/}).click();await page.getByRole('tab',{name:/OpenAI/i}).click();await page.getByRole('radio',{name:'High'}).click();await page.getByRole('button',{name:'Close Quick Inference',exact:true}).click();});
 await check('Streaming request and response',async()=>{await page.locator('textarea:visible').first().fill('QA only, do not infer');await page.getByRole('button',{name:'Send message',exact:true}).click();await page.getByText('QA mock response',{exact:true}).waitFor({timeout:4000});assert.equal(payload.reasoningEffort,'High');assert.equal(payload.provider,'openai');});
 await check('Settings drawer and all 8 tabs',async()=>{await page.getByRole('button',{name:'Open right settings drawer'}).click();for(const label of ['Lockbox','MCP','Tools','Memory','Sensors','Python','Theme','Library']){await page.getByRole('tab',{name:label,exact:true}).click();await page.waitForTimeout(100);assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth),true);}});
