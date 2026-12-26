@@ -1,6 +1,6 @@
 import { SchedulerPanel } from './SchedulerPanel';
 import { downloadArtifact } from '../services/workspace';
-import { apiFetch, getBackendOrigin, setBackendOrigin, setAccessToken } from '../services/apiFetch';
+import { apiFetch, getBackendOrigin, setBackendOrigin, setAccessToken, saveVerifiedAccessToken, forgetAccessToken } from '../services/apiFetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ANDROID_TOOL_CATALOG, OVA_CORRIDOR_IMAGE } from '../data/seedData';
 import {
@@ -235,7 +235,7 @@ export function RightSettingsDrawer({
       if (!res.ok) throw new Error(res.status === 401 ? 'Access code required or incorrect' : `Backend HTTP ${res.status}`);
       const data = await res.json();
       if (data.ok !== true || !data.providers) throw new Error('Not an Aether backend');
-      setBackendReady(true); setBackendStatus('Connected — configuration verified');
+      setBackendReady(true); setBackendStatus(saveVerifiedAccessToken() ? 'Connected — access saved securely on this device' : 'Connected — configuration verified');
     } catch (error) {
       setBackendStatus(error instanceof Error ? error.message : 'Connection failed');
     } finally { setCheckingBackend(false); }
@@ -341,17 +341,26 @@ export function RightSettingsDrawer({
     }
   };
 
-  const refreshModels = async (provider: ProviderConfig) => {
-    setPingingId(provider.id);
+  const [localWakeBusy, setLocalWakeBusy] = useState(false);
+  const [localWakeStatus, setLocalWakeStatus] = useState('');
+  const wakeLocal = async () => {
+    setLocalWakeBusy(true); setLocalWakeStatus('Requesting desktop model startup…');
     try {
-      const res = await apiFetch('/api/models/' + provider.id);
-      const data = await res.json();
-      if (!res.ok || !Array.isArray(data.models)) throw new Error(data.error || 'Model discovery failed');
-      const models = data.models.filter((id: unknown): id is string => typeof id === 'string');
-      onUpdateProvider(provider.id, {models:[...new Set([...provider.models, ...models])]});
-      onToast(`${models.length} provider-listed models; listing does not verify pricing.`);
-    } catch (e) { onToast(e instanceof Error ? e.message : 'Model discovery failed'); }
-    finally { setPingingId(null); }
+      const response = await apiFetch('/api/local/wake', {method:'POST', signal:AbortSignal.timeout(12000)});
+      let data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Wake failed');
+      for (let i=0; i<25; i++) {
+        if (data.ready) { setLocalWakeStatus('Heretic ready'); onUpdateProvider('custom',{status:'ready'}); return; }
+        if (data.state === 'failed') throw new Error('Desktop model service failed to start');
+        setLocalWakeStatus('Loading Heretic on HP OMEN…');
+        await new Promise(resolve => setTimeout(resolve,2000));
+        const poll = await apiFetch('/api/local/status',{signal:AbortSignal.timeout(8000)});
+        if (!poll.ok) throw new Error('Unable to check model status');
+        data = await poll.json();
+      }
+      setLocalWakeStatus('Still loading; check configuration again shortly.');
+    } catch(e) { setLocalWakeStatus(e instanceof Error ? e.message : 'Wake failed'); }
+    finally { setLocalWakeBusy(false); }
   };
 
   const handlePing = async (provider: ProviderConfig) => {
@@ -506,9 +515,10 @@ export function RightSettingsDrawer({
                 <label className="flex flex-col gap-1 min-w-0">
                   <span className="font-label text-label-md text-center">Server access code (not API key)</span>
                   <input type="password" value={codeInput} onChange={e => setCodeInput(e.target.value)} autoComplete="off"
-                    placeholder="Session only" className="w-full min-w-0 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest p-3 text-base" />
+                    placeholder="Enter your desktop access code" className="w-full min-w-0 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest p-3 text-base" />
                 </label>
                 <button type="button" disabled={checkingBackend} onClick={() => void checkBackend()} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label text-center disabled:opacity-50">{checkingBackend ? 'Checking…' : 'Save & check connection'}</button>
+                <button type="button" onClick={() => { forgetAccessToken(); setBackendReady(false); setBackendStatus('Access forgotten'); }} className="min-h-[44px] text-center text-body-sm text-on-surface-variant">Forget saved access</button>
                 <p role="status" className={`text-center text-body-sm break-words ${backendReady ? 'text-success' : 'text-on-surface-variant'}`}>{backendStatus}</p>
               </section>
               <section className="flex flex-col gap-gutter-sm min-w-0">
@@ -605,9 +615,9 @@ export function RightSettingsDrawer({
                             </select>
                           </label>
 
-                          {(provider.id === 'nvidia' || provider.id === 'groq') && <>
-                            <button type="button" disabled={pingingId === provider.id} onClick={() => void refreshModels(provider)} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label">Refresh provider model list</button>
-                            <p className="text-body-sm text-outline text-center">Catalogue discovery does not confirm zero pricing. Select only models covered by your account.</p>
+                          {provider.id === 'custom' && <>
+                            <button type="button" disabled={localWakeBusy} onClick={() => void wakeLocal()} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label">{localWakeBusy ? 'Starting…' : 'Wake Heretic'}</button>
+                            <p role="status" className="text-center text-body-sm break-words">{localWakeStatus || 'Starts only the dedicated model service on your laptop.'}</p>
                           </>}
                           <div className="flex items-center justify-between gap-gutter-sm pt-1">
                             <button

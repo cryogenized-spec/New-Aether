@@ -646,7 +646,7 @@ const ADAPTER_REGISTRY: Record<ProviderId, ProviderAdapter> = {
 };
 
 export function getProviderAdapter(provider: ProviderId): ProviderAdapter {
-  return ADAPTER_REGISTRY[provider] ?? googleGeminiAdapter;
+  return ADAPTER_REGISTRY[provider];
 }
 
 /**

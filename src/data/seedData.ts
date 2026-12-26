@@ -18,50 +18,11 @@ export const VENDOR_MODELS: Record<
   VendorId,
   Array<{ id: string; label: string; badge: string; shortLabel: string }>
 > = {
-  google: [
-    { id: 'gemini-helium', label: 'gemini-helium', badge: 'Availability unverified', shortLabel: '4H' },
-    { id: 'gemini-4-neon', label: 'gemini-4-neon', badge: 'Availability unverified', shortLabel: '4N' },
-  ],
-  openai: [
-    { id: 'o3-mini', label: 'o3-mini', badge: 'Availability unverified', shortLabel: 'o3' },
-    { id: 'gpt-4.1', label: 'gpt-4.1', badge: 'Availability unverified', shortLabel: '4.1' },
-  ],
-  anthropic: [
-    {
-      id: 'claude-3-7-sonnet-20250219',
-      label: 'claude-3-7-sonnet',
-      badge: 'Availability unverified',
-      shortLabel: '3.7',
-    },
-    {
-      id: 'claude-3-5-haiku-20241022',
-      label: 'claude-3-5-haiku',
-      badge: 'Availability unverified',
-      shortLabel: '3.5',
-    },
-  ],
-  groq: [
-    { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', badge: 'Previously benchmarked', shortLabel: 'OSS120' },
-    {
-      id: 'llama-3.3-70b-versatile',
-      label: 'llama-3.3-70b-versatile',
-      badge: 'Availability unverified',
-      shortLabel: '70B',
-    },
-    {
-      id: 'deepseek-r1-distill-70b',
-      label: 'deepseek-r1-distill-70b',
-      badge: 'Availability unverified',
-      shortLabel: 'R1',
-    },
-  ],
-  nvidia: [
-    { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super VL', badge: 'NIM · Vision / reasoning', shortLabel: 'Super VL' },
-    { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning', badge: 'NIM · Agentic', shortLabel: 'Lightning' },
-    { id: 'nvidia/nemotron-3-super-120b-a12b', label: 'Nemotron 3 Super', badge: 'NIM · Reasoning', shortLabel: 'Super' },
-    { id: 'nvidia/nemotron-3-nano-30b-a3b', label: 'Nemotron 3 Nano', badge: 'NIM · Text', shortLabel: 'Nano' },
-    { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano Omni', badge: 'NIM · Multimodal', shortLabel: 'Omni' },
-  ],
+  google: [],
+  openai: [],
+  anthropic: [],
+  groq: [{ id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', badge: 'Benchmarked · Groq', shortLabel: 'OSS120' }],
+  nvidia: [{ id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super VL', badge: 'Benchmarked · NVIDIA NIM', shortLabel: 'Super VL' }],
   custom: [{ id: 'heretic', label: 'Heretic 4B (local)', badge: 'HP OMEN · on demand', shortLabel: '4B' }],
 };
 
@@ -152,30 +113,6 @@ export const INITIAL_ARTIFACTS: ArtifactItem[] = [];
 
 export const INITIAL_PROVIDERS: ProviderConfig[] = [
   {
-    id: 'google',
-    name: 'Google Gemini',
-    defaultModel: 'gemini-helium',
-    models: ['gemini-helium', 'gemini-4-neon'],
-    status: 'unconfigured',
-    serverEnvVar: 'GEMINI_API_KEY',
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI Responses',
-    defaultModel: 'o3-mini',
-    models: ['o3-mini', 'gpt-4.1'],
-    status: 'unconfigured',
-    serverEnvVar: 'OPENAI_API_KEY',
-  },
-  {
-    id: 'anthropic',
-    name: 'Anthropic Claude',
-    defaultModel: 'claude-3-7-sonnet-20250219',
-    models: ['claude-3-7-sonnet-20250219', 'claude-3-5-haiku-20241022'],
-    status: 'unconfigured',
-    serverEnvVar: 'ANTHROPIC_API_KEY',
-  },
-  {
     id: 'groq',
     name: 'Groq',
     defaultModel: VENDOR_MODELS.groq[0].id,
@@ -188,7 +125,7 @@ export const INITIAL_PROVIDERS: ProviderConfig[] = [
   },
   {
     id: 'custom',
-    name: 'Custom OpenAI-Compatible',
+    name: 'Heretic · HP OMEN',
     defaultModel: 'heretic',
     models: ['heretic'],
     status: 'warning',
@@ -213,3 +150,7 @@ export const DEFAULT_INFERENCE: InferenceSelection = {
   model: VENDOR_MODELS.nvidia[0].id,
   reasoningEffort: 'Auto',
 };
+
+export function normalizeInference(value: InferenceSelection): InferenceSelection {
+  return VENDOR_MODELS[value?.provider]?.some(model => model.id === value.model) ? value : {...DEFAULT_INFERENCE};
+}

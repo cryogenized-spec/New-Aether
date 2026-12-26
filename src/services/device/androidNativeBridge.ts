@@ -8,6 +8,9 @@ export interface AssistScreenPayload {
 }
 
 export interface NativeAndroidBridge {
+  saveServerAccess?: (origin: string, token: string) => boolean;
+  loadServerAccess?: (origin: string) => string;
+  clearServerAccess?: () => boolean;
   isNativeApk?: () => boolean;
   getDeviceAbi?: () => string;
   startTimer?: (seconds: number, label: string) => boolean;

@@ -19,6 +19,7 @@ import {
   INITIAL_THREADS,
   OVA_CORRIDOR_IMAGE,
   VENDOR_MODELS,
+  normalizeInference,
 } from './data/seedData';
 import { HomePlayground } from './screens/HomePlayground';
 import { MainChat } from './screens/MainChat';
@@ -193,7 +194,7 @@ export default function App() {
     readAetherKey<boolean>(STORAGE_KEYS.INFERENCE_REMEMBER, true)
   );
   const [defaultInference, setDefaultInference] = useState<InferenceSelection>(() =>
-    readAetherKey<InferenceSelection>(STORAGE_KEYS.INFERENCE_DEFAULT, DEFAULT_INFERENCE)
+    normalizeInference(readAetherKey<InferenceSelection>(STORAGE_KEYS.INFERENCE_DEFAULT, DEFAULT_INFERENCE))
   );
   const [activeInference, setActiveInference] = useState<InferenceSelection>(() => {
     const remember = readAetherKey<boolean>(STORAGE_KEYS.INFERENCE_REMEMBER, true);
@@ -201,8 +202,8 @@ export default function App() {
       STORAGE_KEYS.INFERENCE_DEFAULT,
       DEFAULT_INFERENCE
     );
-    if (!remember) return savedDefault;
-    return readAetherKey<InferenceSelection>(STORAGE_KEYS.INFERENCE_ACTIVE, savedDefault);
+    if (!remember) return normalizeInference(savedDefault);
+    return normalizeInference(readAetherKey<InferenceSelection>(STORAGE_KEYS.INFERENCE_ACTIVE, savedDefault));
   });
 
   const [uiTheme, setUiTheme] = useState<UiThemeSettings>(() =>
@@ -220,7 +221,7 @@ export default function App() {
     )
   );
   const [projects, setProjects] = useState<ProjectConfig[]>(() =>
-    readAetherKey<ProjectConfig[]>(STORAGE_KEYS.PROJECTS, INITIAL_PROJECTS)
+    readAetherKey<ProjectConfig[]>(STORAGE_KEYS.PROJECTS, INITIAL_PROJECTS).map(p => p.inferenceOverride ? {...p, inferenceOverride: normalizeInference(p.inferenceOverride)} : p)
   );
   const [threads, setThreads] = useState<ChatThread[]>(() =>
     readAetherKey<ChatThread[]>(STORAGE_KEYS.THREADS, INITIAL_THREADS)

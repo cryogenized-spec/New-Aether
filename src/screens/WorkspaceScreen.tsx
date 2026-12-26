@@ -36,7 +36,7 @@ const titles: Record<WorkspacePage, string> = {
   saved: 'Saved',
   memory: 'Memory Vault',
 };
-const vendors = Object.keys(VENDOR_MODELS) as VendorId[];
+const vendors = (Object.keys(VENDOR_MODELS) as VendorId[]).filter(id => VENDOR_MODELS[id].length > 0);
 
 const CATEGORY_LABELS: Record<MemoryCategory, string> = {
   preference: 'Preference',

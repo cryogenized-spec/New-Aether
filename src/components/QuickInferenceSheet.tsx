@@ -17,12 +17,9 @@ interface QuickInferenceSheetProps {
 }
 
 const VENDORS: Array<{ id: VendorId; label: string }> = [
-  { id: 'google', label: 'Google' },
-  { id: 'openai', label: 'OpenAI' },
-  { id: 'anthropic', label: 'Anthropic' },
-  { id: 'groq', label: 'Groq' },
   { id: 'nvidia', label: 'NVIDIA' },
-  { id: 'custom', label: 'Custom' },
+  { id: 'groq', label: 'Groq' },
+  { id: 'custom', label: 'Local' },
 ];
 
 const EFFORTS: EffortLevel[] = ['Off', 'Low', 'Med', 'High', 'Auto'];
@@ -44,10 +41,7 @@ export function QuickInferenceSheet({
   if (!open) return null;
 
   const modelCatalog = (provider: VendorId) => {
-    const known = VENDOR_MODELS[provider];
-    const ids = providers.find(p => p.id === provider)?.models ?? known.map(m => m.id);
-    return [...new Set([...ids, ...(provider === active.provider ? [active.model] : [])])].map(id =>
-      known.find(m => m.id === id) ?? {id, label:id, shortLabel:id.split('/').pop() || id, badge:'Pricing unverified'});
+    return VENDOR_MODELS[provider];
   };
   const models = modelCatalog(active.provider);
   const currentModelMeta = models.find((m) => m.id === active.model) ?? models[0];

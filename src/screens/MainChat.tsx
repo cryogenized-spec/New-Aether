@@ -484,9 +484,9 @@ export function MainChat({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <SystemStatus offline={isOffline} streaming={isStreaming} mcpCount={mcpLiveCount} />
             <NotificationPanel
-              banner={bannerError}
+              banner={bannerError && thread.messages.some(m => m.isError && m.content === bannerError.message) ? null : bannerError}
               offline={isOffline}
-              errors={thread.messages}
+              errors={[]}
               onDismiss={onDismissBanner}
               onOpenLockbox={onOpenLockbox}
               inbox={universalInbox}
@@ -564,7 +564,7 @@ export function MainChat({
             ))}
           </div>}
 
-          {thread.messages.filter(msg=>!msg.isError).map((msg, idx, list) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
+          {thread.messages.map((msg, idx, list) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
             {msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end max-w-full">
                 <div className="max-w-[88%] min-w-0 rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/45 via-surface/85 to-cosmic-indigo/45 border border-sapphire/50 backdrop-blur-md overflow-x-auto">

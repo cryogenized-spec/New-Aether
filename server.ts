@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { DesktopScheduler, runScheduledHeretic } from './src/services/server/scheduler';
 import { runDesktopPython } from './src/services/server/pythonSandbox';
 import dotenv from 'dotenv';
@@ -26,7 +28,7 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-import { VALID_PROVIDERS, parseStreamRequest, hasKey as hasEnvKey } from './src/services/providers/requests';
+import { VALID_PROVIDERS, isAllowedModel, parseStreamRequest, hasKey as hasEnvKey } from './src/services/providers/requests';
 const hasKey = (name: string) => hasEnvKey(name, process.env);
 
 const app = express();
@@ -94,6 +96,24 @@ async function localModelReady(): Promise<boolean> {
   try { return (await fetch('http://127.0.0.1:8080/health', {signal: AbortSignal.timeout(1500), redirect:'error'})).ok; }
   catch { return false; }
 }
+const runSystemctl = promisify(execFile);
+async function localStatus() {
+  const enabled = process.env.AETHER_LOCAL_LLAMA === '1';
+  if (!enabled) return { enabled, ready: false, state: 'disabled' };
+  let state = 'unknown';
+  try { state = (await runSystemctl('systemctl', ['--user','show','deck-llama.service','--property=ActiveState','--value'], {timeout:5000})).stdout.trim(); } catch {}
+  return { enabled, ready: await localModelReady(), state };
+}
+app.get('/api/local/status', async (_req, res) => { res.json(await localStatus()); });
+app.post('/api/local/wake', async (_req, res) => {
+  const status = await localStatus();
+  if (!status.enabled) { res.status(503).json({error:'Local model wake is not configured on this backend.'}); return; }
+  if (status.ready || status.state === 'activating' || status.state === 'active') { res.json(status); return; }
+  try {
+    await runSystemctl('systemctl',['--user','start','--no-block','deck-llama.service'],{timeout:5000});
+    res.status(202).json(await localStatus());
+  } catch { res.status(503).json({error:'Could not start deck-llama.service. Check the desktop service.'}); }
+});
 app.get('/api/health', async (_req: Request, res: Response) => {
   res.json({
     ok: true,
@@ -138,10 +158,11 @@ app.post('/api/mcp/relay-session', (_req: Request, res: Response) => {
 app.post('/api/chat/stream', async (req: Request, res: Response) => {
   const parsed = parseStreamRequest((req.body ?? {}) as Record<string, unknown>);
   if (!parsed) {
-    res.status(400).json({ error: 'Message text is required.', code: 'upstream' });
+    res.status(400).json({ error: 'Select a supported free model and enter a message.', code: 'upstream' });
     return;
   }
 
+  if (parsed.provider === 'custom' && !(await localModelReady())) { res.status(503).json({error:'Heretic is not ready. Open Lockbox and choose Wake Heretic.'}); return; }
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
@@ -177,7 +198,7 @@ app.post('/api/chat/stream', async (req: Request, res: Response) => {
 app.post('/api/chat', async (req: Request, res: Response) => {
   const parsed = parseStreamRequest((req.body ?? {}) as Record<string, unknown>);
   if (!parsed) {
-    res.status(400).json({ error: 'Message text is required.' });
+    res.status(400).json({ error: 'Select a supported free model and enter a message.' });
     return;
   }
 
@@ -259,7 +280,7 @@ app.get('/api/models/:provider', async (req: Request, res: Response) => {
     const data = await upstream.json();
     const models: string[] = (Array.isArray(data.data) ? data.data : []).map((v: {id?: unknown}) => v.id)
       .filter((v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9._:/-]{1,180}$/.test(v));
-    res.json({models:[...new Set(models)].sort(), pricingVerified:false});
+    res.json({models:[...new Set(models)].filter(id => isAllowedModel(req.params.provider as ProviderId, id)).sort(), pricingVerified:false});
   } catch { res.status(502).json({error:'Model discovery unavailable.'}); }
 });
 
