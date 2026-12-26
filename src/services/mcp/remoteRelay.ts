@@ -127,6 +127,10 @@ export class RemoteMcpRelayClient {
   private state: RelayConnectionState = 'disconnected';
   private killSwitchEngaged = false;
   private callbacks: RemoteRelayCallbacks;
+  private generation = 0;
+  private authenticated = false;
+  private authTimer: ReturnType<typeof setTimeout> | undefined;
+  private toolInFlight = false;
 
   constructor(callbacks: RemoteRelayCallbacks) {
     this.callbacks = callbacks;
@@ -175,9 +179,11 @@ export class RemoteMcpRelayClient {
     }
 
     this.disconnectSocketOnly();
+    const generation = this.generation;
     this.setState('connecting', 'Requesting Lockbox token...');
 
     const auth = await resolveLockboxRelayToken();
+    if (generation !== this.generation) return;
     if (!auth.ok || !auth.token) {
       this.setState('error', auth.error || 'Missing Lockbox relay token.');
       this.emitLog('sys', 'auth', auth.error || 'Relay token missing in Lockbox');
@@ -194,6 +200,7 @@ export class RemoteMcpRelayClient {
       this.ws = ws;
 
       ws.onopen = () => {
+        if (generation !== this.generation || this.ws !== ws) return;
         if (this.killSwitchEngaged) {
           ws.close(4000, 'Kill switch engaged');
           return;
@@ -201,32 +208,52 @@ export class RemoteMcpRelayClient {
         // Authenticate over encrypted TLS frame (never in query string)
         this.sendJson({
           jsonrpc: '2.0',
+          id: 'aether-auth',
           method: 'auth/authenticate',
           params: {
             authorization: `Bearer ${auth.token}`,
             client: 'aether-deck-android-pwa',
           },
         });
-        this.setState('connected', `Connected (${auth.source})`);
+        this.setState('connecting', 'Waiting for relay authentication acknowledgement...');
+        this.authTimer = setTimeout(() => {
+          if (generation !== this.generation || this.authenticated) return;
+          this.disconnectSocketOnly();
+          this.setState('error', 'Relay did not acknowledge authentication.');
+        }, 10000);
         this.emitLog('out', 'auth/authenticate', `TLS handshake opened (${auth.source})`);
       };
 
       ws.onmessage = (event: MessageEvent) => {
-        if (typeof event.data === 'string') {
-          void this.handleIncomingMessage(event.data);
+        if (generation !== this.generation || this.ws !== ws || this.killSwitchEngaged || typeof event.data !== 'string') return;
+        if (event.data.length > 65536) { this.disconnectSocketOnly(); this.setState('error', 'Oversized relay frame'); return; }
+        if (!this.authenticated) {
+          try {
+            const reply = JSON.parse(event.data);
+            if (reply.jsonrpc === '2.0' && reply.id === 'aether-auth' && reply.result?.authenticated === true) {
+              clearTimeout(this.authTimer);
+              this.authenticated = true;
+              this.setState('connected', 'Authenticated relay connected');
+            } else if (reply.id === 'aether-auth' && reply.error) {
+              this.disconnectSocketOnly();
+              this.setState('error', 'Relay rejected authentication.');
+            }
+          } catch { /* Ignore untrusted pre-authentication frames. */ }
+          return;
         }
+        void this.handleIncomingMessage(event.data);
       };
 
       ws.onerror = () => {
-        if (this.killSwitchEngaged) return;
+        if (generation !== this.generation || this.ws !== ws || this.killSwitchEngaged) return;
+        this.disconnectSocketOnly();
         this.setState('error', 'WebSocket relay error — verify Worker endpoint & TLS.');
         this.emitLog('sys', 'ws/error', 'Connection error on remote relay');
       };
 
       ws.onclose = (ev: CloseEvent) => {
-        if (this.ws === ws) {
-          this.ws = null;
-        }
+        if (generation !== this.generation || this.ws !== ws) return;
+        this.disconnectSocketOnly();
         if (this.killSwitchEngaged) {
           this.setState('killed', 'Disconnected by Kill Switch.');
           return;
@@ -244,6 +271,9 @@ export class RemoteMcpRelayClient {
   }
 
   private disconnectSocketOnly(): void {
+    this.generation++;
+    this.authenticated = false;
+    clearTimeout(this.authTimer);
     if (this.ws) {
       try {
         this.ws.close(1000, 'Client disconnect');
@@ -277,12 +307,12 @@ export class RemoteMcpRelayClient {
 
   /**
    * Handles incoming JSON-RPC 2.0 MCP messages (`tools/list` and `tools/call`).
-   * Can also be invoked directly for local dry-run diagnostics.
+   * Requires an acknowledged authenticated relay connection.
    */
   public async handleIncomingMessage(rawJson: string): Promise<Record<string, unknown> | null> {
-    if (this.killSwitchEngaged) {
-      return null;
-    }
+    if (this.killSwitchEngaged || !this.authenticated || this.state !== 'connected') return null;
+    const generation = this.generation;
+    const active = () => generation === this.generation && this.authenticated && !this.killSwitchEngaged;
 
     let msg: JsonRpcRequest;
     try {
@@ -346,10 +376,16 @@ export class RemoteMcpRelayClient {
         return errResp;
       }
 
+      if (this.toolInFlight) {
+        const busy = { jsonrpc: '2.0', id: msg.id ?? null, error: { code: -32002, message: 'A tool request is already running.' } };
+        this.sendJson(busy); return busy;
+      }
+      this.toolInFlight = true;
+      try {
       const needsConfirm = Boolean(config[target.id]?.confirmBeforeRun);
       if (needsConfirm) {
         const decision = await this.callbacks.onRequestConfirmation(target, toolArgs);
-        if (this.killSwitchEngaged || decision === 'denied') {
+        if (!active() || decision === 'denied') {
           const denyResp = {
             jsonrpc: '2.0',
             id: msg.id ?? null,
@@ -358,13 +394,21 @@ export class RemoteMcpRelayClient {
               message: `Owner denied remote execution of "${target.name}".`,
             },
           };
-          this.sendJson(denyResp);
+          if (active()) this.sendJson(denyResp);
           this.emitLog('out', 'tools/call', `Denied ${target.id} by owner`);
           return denyResp;
         }
       }
 
-      const result: ToolResult = await target.read();
+      if (!active()) return null;
+      const currentConfig = this.callbacks.getCapabilitiesConfig();
+      const current = getAdvertisedCapabilities(this.callbacks.getTools(), currentConfig).find(t => t.id === target.id);
+      if (!current || (!needsConfirm && currentConfig[target.id]?.confirmBeforeRun)) {
+        const changed = { jsonrpc: '2.0', id: msg.id ?? null, error: { code: -32001, message: 'Tool permission changed; request again.' } };
+        this.sendJson(changed); return changed;
+      }
+      const result: ToolResult = await current.read();
+      if (!active()) return null;
       const okResp = {
         jsonrpc: '2.0',
         id: msg.id ?? null,
@@ -375,8 +419,13 @@ export class RemoteMcpRelayClient {
         },
       };
       this.sendJson(okResp);
-      this.emitLog('out', 'tools/call', `${target.id} → ${result.summary}`);
+      this.emitLog('out', 'tools/call', `${target.id}: ${result.ok ? 'success' : 'failed'}`);
       return okResp;
+      } catch {
+        if (!active()) return null;
+        const failure = { jsonrpc: '2.0', id: msg.id ?? null, error: { code: -32603, message: 'Tool execution failed.' } };
+        this.sendJson(failure); return failure;
+      } finally { this.toolInFlight = false; }
     }
 
     return null;

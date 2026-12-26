@@ -293,7 +293,7 @@ export function buildExecutionPolicyDirective(options: {
     lines.push(
       '[Self-Learning Memory Vault Protocol]',
       '- Only if the user explicitly stated a durable, reusable fact, personal preference, recurring workflow, project decision, or contact note worth remembering in future conversations, append AT MOST 2 compact tags at the very end of your reply:',
-      '  <aether_memory_write title="Short title" category="preference|fact|project|workflow|contact" tags="tag1,tag2" scope="project|global">One concise, self-contained sentence.</aether_memory_write>',
+      '  <aether_memory_write title="Short title" category="preference|fact|project|workflow|contact" tags="tag1,tag2" scope="project">One concise, self-contained sentence.</aether_memory_write>',
       '- NEVER emit a memory tag for greetings, transient questions, blocked tool errors, or information already present in Librarian Vault Recall.'
     );
   }
@@ -349,8 +349,8 @@ export function extractMemoryWriteDirectives(
           .map((t) => t.trim().toLowerCase())
           .filter(Boolean)
       : [];
-    const scope = parseTagAttr(attrs, 'scope').toLowerCase();
-    const projectId = scope === 'global' ? null : activeProjectId;
+    // Agent-generated notes never cross project boundaries; global notes are owner-managed.
+    const projectId = activeProjectId;
 
     candidates.push({
       title,

@@ -16,8 +16,8 @@ android {
         applicationId = "com.aetherdeck.assistant"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2-redmi15-arm64"
+        versionCode = 4
+        versionName = "1.0.3-redmi15-arm64"
 
         // Lean single-architecture bundle strictly for Xiaomi Redmi 15 4G (Snapdragon 685, 64-bit arm64-v8a)
         ndk {

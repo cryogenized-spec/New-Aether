@@ -19,7 +19,8 @@ export type SettingsTab =
   | 'android'
   | 'python'
   | 'appearance'
-  | 'library';
+  | 'library'
+  | 'scheduler';
 
 export type VendorId = ProviderId;
 export type EffortLevel = ReasoningEffort;

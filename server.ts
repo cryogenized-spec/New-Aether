@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { DesktopScheduler, runScheduledHeretic } from './src/services/server/scheduler';
 import { runDesktopPython } from './src/services/server/pythonSandbox';
 import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
@@ -59,6 +60,24 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// No scheduler in generic/cloud deployments; desktop state stays outside the repository.
+const scheduler = process.env.AETHER_ENABLE_SCHEDULER === '1' && process.env.AETHER_SCHEDULER_FILE
+  ? new DesktopScheduler(process.env.AETHER_SCHEDULER_FILE, runScheduledHeretic) : undefined;
+app.get('/api/scheduler', (_req, res) => {
+  if (!scheduler) {res.status(503).json({error:'Desktop scheduler is not enabled.'}); return;}
+  res.json({jobs:scheduler.list()});
+});
+app.post('/api/scheduler', (req,res) => {
+  if (!scheduler) {res.status(503).json({error:'Desktop scheduler is not enabled.'}); return;}
+  try {res.status(201).json({job:scheduler.create(req.body)});}
+  catch(e){res.status(400).json({error:e instanceof Error?e.message:'Unable to add job'});}
+});
+app.post('/api/scheduler/remove', (req,res) => {
+  if (!scheduler) {res.status(503).json({error:'Desktop scheduler is not enabled.'}); return;}
+  try {res.status(scheduler.remove(String(req.body?.id))?200:404).json({ok:true});}
+  catch(e){res.status(409).json({error:e instanceof Error?e.message:'Unable to remove job'});}
+});
+
 app.post('/api/python/run', async (req: Request, res: Response) => {
   if (!process.env.AETHER_ACCESS_TOKEN || process.env.AETHER_ENABLE_PYTHON_SANDBOX !== '1') {
     res.status(503).json({ error: 'Desktop Python sandbox is not enabled.' }); return;
@@ -78,6 +97,7 @@ async function localModelReady(): Promise<boolean> {
 app.get('/api/health', async (_req: Request, res: Response) => {
   res.json({
     ok: true,
+    scheduler: Boolean(scheduler),
     python: { enabled: Boolean(process.env.AETHER_ACCESS_TOKEN && process.env.AETHER_ENABLE_PYTHON_SANDBOX === '1') },
     providers: {
       google: hasKey('GEMINI_API_KEY'),

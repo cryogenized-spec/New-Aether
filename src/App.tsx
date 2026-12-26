@@ -1211,7 +1211,7 @@ export default function App() {
       const inboxContext = buildInboxThreadChatContext(effectiveInboxThread);
       const executionPolicy = buildExecutionPolicyDirective({
         preflight,
-        autoWriteMemory: memoryPrefs.autoWrite && preflight.status !== 'blocked',
+        autoWriteMemory: memoryPrefs.enabled && projectForRequest.useMemory !== false && memoryPrefs.autoWrite && preflight.status !== 'blocked',
         projectScopeId: projectForRequest.id,
       });
 
@@ -1389,7 +1389,7 @@ export default function App() {
         }
 
         // STEP 05 (Conditional): Anti-Bloat Agent Memory Write with Dedup & 1-Tap Undo
-        if (streamCompletedCleanly && memoryPrefs.autoWrite && preflight.status !== 'blocked') {
+        if (streamCompletedCleanly && memoryPrefs.enabled && projectForRequest.useMemory !== false && memoryPrefs.autoWrite && preflight.status !== 'blocked') {
           const candidates = extractMemoryWriteDirectives(accText, projectForRequest.id);
           if (candidates.length > 0) {
             const step5Start = performance.now();
@@ -1600,6 +1600,7 @@ export default function App() {
     const resp = await relayClientRef.current?.handleIncomingMessage(
       JSON.stringify({ jsonrpc: '2.0', id: 'local-list', method: 'tools/list' })
     );
+    if (!resp) {showToast('Authenticate a relay before testing'); return;}
     const tools = (resp?.result as { tools?: unknown[] } | undefined)?.tools ?? [];
     showToast(`tools/list returned ${tools.length} enabled + available tool(s)`);
   }, [showToast]);
@@ -1620,6 +1621,7 @@ export default function App() {
         params: { name: target.id, arguments: {} },
       })
     );
+    if (!resp) {showToast('Authenticate a relay before testing'); return;}
     if (resp?.error) {
       showToast((resp.error as { message?: string }).message || 'Remote call blocked');
     } else {

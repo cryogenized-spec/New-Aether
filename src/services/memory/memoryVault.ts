@@ -349,8 +349,8 @@ function enforceVaultCapacity(notes: VaultMemoryNote[], maxNotes: number): {
   kept: VaultMemoryNote[];
   prunedCount: number;
 } {
-  const pinned = notes.filter((n) => n.pinned);
-  const unpinned = notes.filter((n) => !n.pinned);
+  const pinned = notes.filter((n) => n.pinned || n.author === 'user' || !n.enabled);
+  const unpinned = notes.filter((n) => !n.pinned && n.author === 'agent' && n.enabled);
   if (unpinned.length <= maxNotes) {
     return { kept: notes, prunedCount: 0 };
   }
@@ -388,6 +388,7 @@ export async function upsertAgentMemoryNote(
   existingNotes: VaultMemoryNote[],
   prefs: MemoryPreferences
 ): Promise<{ notes: VaultMemoryNote[]; receipt: MemoryWriteReceipt | null }> {
+  if (!prefs.enabled || !prefs.autoWrite) return { notes: existingNotes, receipt: null };
   const cleanBody = candidate.body.replace(/\s+/g, ' ').trim().slice(0, 600);
   const cleanTitle = (candidate.title || '').replace(/\s+/g, ' ').trim().slice(0, 72) || deriveTitleFromText(cleanBody);
 
@@ -413,7 +414,7 @@ export async function upsertAgentMemoryNote(
     const exactTitle = existing.title.trim().toLowerCase() === normalizedTitle;
     const lexSim = lexicalSimilarity(`${cleanTitle} ${cleanBody}`, `${existing.title} ${existing.text}`);
     const semSim =
-      candidateEmbedding && existing.embedding
+      candidateEmbedding && existing.embedding && embeddingModel === existing.embeddingModel
         ? cosineSimilarity(candidateEmbedding, existing.embedding)
         : 0;
     const combined = exactTitle ? 1 : Math.max(lexSim, semSim);
@@ -429,6 +430,7 @@ export async function upsertAgentMemoryNote(
 
   if (bestMatch) {
     const prev = bestMatch.note;
+    if (prev.pinned || prev.author === 'user' || !prev.enabled) return { notes: existingNotes, receipt: null };
     // Skip redundant write if content is practically identical
     if (prev.text.trim().toLowerCase() === cleanBody.toLowerCase()) {
       return { notes: existingNotes, receipt: null };
@@ -536,14 +538,14 @@ export async function consolidateVaultMemories(
 
   for (const candidate of ordered) {
     const matchIdx = survivors.findIndex((existing) => {
-      if (existing.projectId !== candidate.projectId) return false;
+      if (existing.projectId !== candidate.projectId || existing.pinned || candidate.pinned || existing.author === 'user' || candidate.author === 'user' || !existing.enabled || !candidate.enabled) return false;
       if (existing.title.trim().toLowerCase() === candidate.title.trim().toLowerCase()) return true;
       const lex = lexicalSimilarity(
         `${existing.title} ${existing.text}`,
         `${candidate.title} ${candidate.text}`
       );
       if (lex >= 0.62) return true;
-      if (existing.embedding && candidate.embedding) {
+      if (existing.embedding && candidate.embedding && existing.embeddingModel === candidate.embeddingModel) {
         return cosineSimilarity(existing.embedding, candidate.embedding) >= 0.85;
       }
       return false;

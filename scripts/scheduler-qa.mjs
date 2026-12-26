@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const buildResult=await build({entryPoints:['src/services/server/scheduler.ts'],bundle:true,write:false,platform:'node',format:'esm'});
+const {DesktopScheduler,runScheduledHeretic}=await import('data:text/javascript;base64,'+Buffer.from(buildResult.outputFiles[0].text).toString('base64'));
+const dir=await mkdtemp(join(tmpdir(),'aether-scheduler-qa-'));
+let now=Date.now(), runs=0;const file=join(dir,'jobs.json');
+const execute=async text=>{runs++;if(text==='fail')throw Error('Synthetic model failure');return 'Synthetic output: '+text;};
+let s;
+try{
+ s=new DesktopScheduler(file,execute,()=>now);
+ assert.throws(()=>s.create({kind:'shell',text:'echo test',repeat:'once',nextRun:now}));
+ const reminder=s.create({kind:'reminder',text:'Synthetic reminder',repeat:'once',nextRun:now+10000});
+ const daily=s.create({kind:'local_prompt',text:'Synthetic prompt',repeat:'daily',nextRun:now+10000});
+ now+=10000;await s.tick();await s.tick();
+ assert.equal(s.list().find(j=>j.id===reminder.id).result,'Synthetic reminder');
+ assert.equal(s.list().find(j=>j.id===reminder.id).nextRun,null);
+ assert.equal(runs,1);
+ assert.equal(s.list().find(j=>j.id===daily.id).nextRun,now+86400000);
+ const failure=s.create({kind:'local_prompt',text:'fail',repeat:'once',nextRun:now});
+ await s.tick();assert.equal(s.list().find(j=>j.id===failure.id).status,'failed');
+ s.close();s=new DesktopScheduler(file,execute,()=>now);
+ assert.equal(s.list().length,3);assert.equal(s.list().find(j=>j.id===daily.id).result,'Synthetic output: Synthetic prompt');
+ now+=3*86400000;await s.tick();assert.equal(runs,3);assert(s.list().find(j=>j.id===daily.id).nextRun>now);
+ assert.equal((await stat(file)).mode&0o777,0o600);
+ assert(s.remove(reminder.id));assert(!s.remove(reminder.id));
+ s.close();const json=JSON.parse(await readFile(file,'utf8'));json[0].status='running';await writeFile(file,JSON.stringify(json));
+ s=new DesktopScheduler(file,execute,()=>now);
+ assert.equal(s.list()[0].status,'interrupted');
+ s.close();
+ // Endpoint contract exercised with a synthetic fetch; no actual model inference.
+ const originalFetch=globalThis.fetch, originalFlag=process.env.AETHER_LOCAL_LLAMA;
+ const urls=[];process.env.AETHER_LOCAL_LLAMA='1';
+ globalThis.fetch=async(url,init)=>{urls.push(url);if(url.endsWith('/health'))return new Response('{}');if(url.endsWith('/models'))return new Response(JSON.stringify({data:[{id:'synthetic-local'}]}));const request=JSON.parse(init.body);assert.equal(request.model,'synthetic-local');assert.equal(request.max_tokens,512);assert(!request.tools);return new Response(JSON.stringify({choices:[{message:{content:'synthetic result'}}]}));};
+ assert.equal(await runScheduledHeretic('Synthetic prompt'),'synthetic result');assert(urls.every(u=>u.startsWith('http://127.0.0.1:8080/')));
+ globalThis.fetch=async()=>{throw Error('offline')};await assert.rejects(runScheduledHeretic('test'),/not running/);
+ globalThis.fetch=originalFetch;if(originalFlag===undefined)delete process.env.AETHER_LOCAL_LLAMA;else process.env.AETHER_LOCAL_LLAMA=originalFlag;
+ console.log('PASS scheduler: one-shot, daily, restart persistence, missed-run coalescing, failure recording, removal, interrupted-run handling, private file permissions, loopback-only local model request and offline failure');
+}finally{s?.close();await rm(dir,{recursive:true,force:true});}

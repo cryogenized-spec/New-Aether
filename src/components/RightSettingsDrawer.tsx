@@ -1,3 +1,4 @@
+import { SchedulerPanel } from './SchedulerPanel';
 import { downloadArtifact } from '../services/workspace';
 import { apiFetch, getBackendOrigin, setBackendOrigin, setAccessToken } from '../services/apiFetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -98,6 +99,7 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'python', label: 'Python', icon: 'terminal' },
   { id: 'appearance', label: 'Theme', icon: 'wallpaper' },
   { id: 'library', label: 'Library', icon: 'perm_media' },
+  { id: 'scheduler', label: 'Schedule', icon: 'calendar_month' },
 ];
 
 const BACKDROP_PRESETS: Array<{ id: BackdropPreset; label: string }> = [
@@ -934,6 +936,7 @@ export function RightSettingsDrawer({
           )}
 
           {/* 2B. FIELD TOOLS (Everyday Utilities) */}
+          {activeTab === 'scheduler' && <SchedulerPanel />}
           {activeTab === 'tools' && (
             <section className="flex flex-col gap-gutter-md">
               <header className="flex flex-col gap-0.5">

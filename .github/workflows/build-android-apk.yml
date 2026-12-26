@@ -37,6 +37,9 @@ jobs:
           npm ci
           npm audit --omit=dev --audit-level=high
           npm run lint
+          node scripts/stabilization-qa.mjs
+          node scripts/scheduler-qa.mjs
+          npx --no-install tsx scripts/worker-qa.mjs
           npm run build
 
       - name: Copy dist/ into Android WebView assets
