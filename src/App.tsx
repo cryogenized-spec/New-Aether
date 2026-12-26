@@ -1,3 +1,4 @@
+import { apiFetch } from './services/apiFetch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { QuickInferenceSheet } from './components/QuickInferenceSheet';
@@ -499,7 +500,7 @@ export default function App() {
   // Sync server-side provider & MCP Relay token readiness from /api/health
   useEffect(() => {
     let active = true;
-    fetch('/api/health')
+    const refresh = () => apiFetch('/api/health')
       .then((res) => (res.ok ? res.json() : null))
       .then(
         (
@@ -523,7 +524,10 @@ export default function App() {
       .catch(() => {
         // Offline or server restarting
       });
+    void refresh();
+    window.addEventListener("aether-auth-changed", refresh);
     return () => {
+      window.removeEventListener("aether-auth-changed", refresh);
       active = false;
     };
   }, []);
@@ -596,7 +600,7 @@ export default function App() {
   }, [activeInference]);
 
   const mcpLiveCount = useMemo(
-    () => mcpServers.filter((s) => s.enabled).length + (relayState === 'connected' ? 1 : 0),
+    () => relayState === 'connected' ? 1 : 0,
     [mcpServers, relayState]
   );
 
@@ -718,7 +722,7 @@ export default function App() {
           tools: [
             {
               id: 'tool-python',
-              label: 'Python executed',
+              label: pyResult.exitCode === 0 ? 'Python executed' : 'Python unavailable',
               icon: 'terminal',
               accent: 'primary',
               detail: `CPython 3.12.4 (${pyResult.backend}) · ${pyResult.loadedPackages.join(', ')} · ${pyResult.durationMs} ms`,
@@ -733,7 +737,7 @@ export default function App() {
           },
           content: pyResult.generatedArtifact
             ? `Executed in isolated Python 3.12 sandbox and saved **${pyResult.generatedArtifact.filename}** to Artifacts Library.`
-            : 'Executed cleanly via the local `runPython(code)` tool bridge.',
+            : 'Python runtime unavailable.',
         };
 
         setThreads((prev) =>
@@ -1376,11 +1380,11 @@ export default function App() {
             setMcpServers((prev) =>
               prev.map((s) =>
                 s.id === id
-                  ? { ...s, enabled, lastStatus: enabled ? 'connected' : 'disconnected' }
+                  ? { ...s, enabled, lastStatus: 'disconnected' }
                   : s
               )
             );
-            showToast(enabled ? 'MCP server connected' : 'MCP server paused');
+            showToast(enabled ? 'Endpoint enabled in settings; no connection established' : 'Endpoint paused');
           }}
           onAddMcp={(server) => {
             setMcpServers((prev) => [...prev, { ...server, id: `mcp-${Date.now()}` }]);

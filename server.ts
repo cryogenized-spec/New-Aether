@@ -23,60 +23,23 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-const VALID_PROVIDERS = new Set<ProviderId>(['google', 'openai', 'anthropic', 'groq', 'custom']);
-const VALID_EFFORTS = new Set<ReasoningEffort>(['Off', 'Low', 'Med', 'High', 'Auto']);
-
-function hasKey(name: string): boolean {
-  const val = process.env[name];
-  return Boolean(val && val.trim().length > 0 && val !== 'MY_GEMINI_API_KEY');
-}
-
-function parseStreamRequest(body: Record<string, unknown>): ProviderStreamRequest | null {
-  const rawMessage = typeof body.message === 'string' ? body.message.trim() : '';
-  if (!rawMessage) return null;
-
-  const provider: ProviderId =
-    typeof body.provider === 'string' && VALID_PROVIDERS.has(body.provider as ProviderId)
-      ? (body.provider as ProviderId)
-      : 'google';
-
-  const model = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : 'gemini-helium';
-
-  const reasoningEffort: ReasoningEffort =
-    typeof body.reasoningEffort === 'string' &&
-    VALID_EFFORTS.has(body.reasoningEffort as ReasoningEffort)
-      ? (body.reasoningEffort as ReasoningEffort)
-      : typeof body.effort === 'string' && VALID_EFFORTS.has(body.effort as ReasoningEffort)
-      ? (body.effort as ReasoningEffort)
-      : 'Auto';
-
-  const history: ChatTurn[] = Array.isArray(body.history)
-    ? body.history
-        .filter(
-          (item): item is ChatTurn =>
-            Boolean(item) &&
-            typeof item === 'object' &&
-            ((item as ChatTurn).role === 'user' || (item as ChatTurn).role === 'assistant') &&
-            typeof (item as ChatTurn).content === 'string'
-        )
-        .slice(-12)
-    : [];
-
-  return {
-    provider,
-    model,
-    message: rawMessage,
-    systemInstruction:
-      typeof body.systemInstruction === 'string' ? body.systemInstruction.trim() : undefined,
-    history,
-    contextNote: typeof body.contextNote === 'string' ? body.contextNote.trim() : undefined,
-    reasoningEffort,
-    customBaseUrl: typeof body.customBaseUrl === 'string' ? body.customBaseUrl.trim() : undefined,
-  };
-}
+import { VALID_PROVIDERS, parseStreamRequest, hasKey as hasEnvKey } from './src/services/providers/requests';
+const hasKey = (name: string) => hasEnvKey(name, process.env);
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const code = process.env.AETHER_ACCESS_TOKEN;
+  if (code) {
+    const expected = Buffer.from('Bearer ' + code);
+    const actual = Buffer.from(req.get('Authorization') || '');
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      res.status(401).json({error:'Enter the Aether access code in API Lockbox.'}); return;
+    }
+  }
+  next();
+});
 
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
@@ -129,7 +92,7 @@ app.post('/api/chat/stream', async (req: Request, res: Response) => {
   res.flushHeaders?.();
 
   const controller = new AbortController();
-  req.on('close', () => {
+  res.on('close', () => {
     if (!res.writableEnded) {
       controller.abort();
     }
@@ -163,7 +126,7 @@ app.post('/api/chat', async (req: Request, res: Response) => {
   }
 
   const controller = new AbortController();
-  req.on('close', () => {
+  res.on('close', () => {
     if (!res.writableEnded) controller.abort();
   });
 
@@ -206,7 +169,7 @@ app.post('/api/stt', async (req: Request, res: Response) => {
   }
 
   const controller = new AbortController();
-  req.on('close', () => {
+  res.on('close', () => {
     if (!res.writableEnded) controller.abort();
   });
 
@@ -226,66 +189,13 @@ app.post('/api/stt', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/ping', async (req: Request, res: Response) => {
-  const start = Date.now();
-  const provider: ProviderId =
-    typeof req.body?.provider === 'string' && VALID_PROVIDERS.has(req.body.provider as ProviderId)
-      ? (req.body.provider as ProviderId)
-      : 'google';
-  const model = typeof req.body?.model === 'string' ? req.body.model : 'gemini-helium';
-  const customBaseUrl = typeof req.body?.customBaseUrl === 'string' ? req.body.customBaseUrl : undefined;
-
-  const adapter = getProviderAdapter(provider);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-
-  try {
-    for await (const event of adapter.stream(
-      {
-        provider,
-        model,
-        message: 'Reply with OK.',
-        reasoningEffort: 'Off',
-        customBaseUrl,
-      },
-      controller.signal
-    )) {
-      if (event.type === 'error') {
-        clearTimeout(timeout);
-        res.status(event.code === 'quota_429' ? 429 : 503).json({
-          ok: false,
-          provider,
-          code: event.code,
-          latencyMs: Date.now() - start,
-          error: event.message,
-        });
-        return;
-      }
-      if (event.type === 'text' || event.type === 'done') {
-        clearTimeout(timeout);
-        controller.abort();
-        res.json({
-          ok: true,
-          provider,
-          model,
-          latencyMs: Date.now() - start,
-        });
-        return;
-      }
-    }
-    clearTimeout(timeout);
-    res.json({ ok: true, provider, model, latencyMs: Date.now() - start });
-  } catch (err: unknown) {
-    clearTimeout(timeout);
-    res.status(502).json({
-      ok: false,
-      provider,
-      latencyMs: Date.now() - start,
-      error: err instanceof Error ? err.message : 'Ping failed.',
-    });
-  }
+app.post('/api/ping', (req: Request, res: Response) => {
+  const provider = req.body?.provider as ProviderId;
+  const keys: Record<ProviderId, string> = { google:'GEMINI_API_KEY', openai:'OPENAI_API_KEY', anthropic:'ANTHROPIC_API_KEY', groq:'GROQ_API_KEY', custom:'CUSTOM_LLM_API_KEY' };
+  if (!VALID_PROVIDERS.has(provider)) { res.status(400).json({error:'Unknown provider'}); return; }
+  const configured=hasKey(keys[provider]);
+  res.status(configured?200:503).json({ok:configured,configured,provider,error:configured?undefined:'Provider key not configured'});
 });
-
 async function startServer() {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -306,7 +216,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, process.env.HOST || '127.0.0.1', () => {
     console.log(`Aether Deck server listening on http://0.0.0.0:${PORT}`);
   });
 }

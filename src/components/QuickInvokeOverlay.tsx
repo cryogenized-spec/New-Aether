@@ -1,3 +1,4 @@
+import { apiFetch } from '../services/apiFetch';
 import { useRef, useState } from 'react';
 import type { InferenceSelection, ProjectConfig } from '../types';
 import { Icon } from './Icon';
@@ -10,11 +11,6 @@ interface QuickInvokeOverlayProps {
   onExpandToChat: (initialPrompt?: string) => void;
 }
 
-const SIMULATED_SCREEN_CONTEXT = `App: Signal · Conversation with Alex Rivera (Online)
-Message 1 (Alex): Deploying the Tailscale relay patch tonight at 11 PM. Can you check the exit node latency before we cut over?
-Message 2 (Me): Running diagnostics now, give me 2 mins.
-Message 3 (Alex): Also send the updated wg0.conf snippet if packet loss is still above 2%.`;
-
 export function QuickInvokeOverlay({
   open,
   activeProject,
@@ -22,13 +18,14 @@ export function QuickInvokeOverlay({
   onClose,
   onExpandToChat,
 }: QuickInvokeOverlayProps) {
-  const [contextVisible, setContextVisible] = useState(true);
+  const [contextVisible, setContextVisible] = useState(false);
+  const [screenContext, setScreenContext] = useState('');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
   const [preview, setPreview] = useState(
-    'Alex wants an exit-node latency check and updated wg0.conf before the 11:00 PM patch.'
+    'Paste screen text or enter a prompt to begin.'
   );
 
   if (!open) return null;
@@ -36,7 +33,7 @@ export function QuickInvokeOverlay({
   const runQuickPrompt = async (prompt: string) => {
     setBusy(true);
     try {
-      const res = await fetch('/api/chat', {
+      const res = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -45,7 +42,7 @@ export function QuickInvokeOverlay({
           reasoningEffort: inference.reasoningEffort,
           message: prompt,
           systemInstruction: `${activeProject.systemPrompt}\nRespond in 1–2 crisp sentences suited for a floating overlay.`,
-          contextNote: contextVisible ? SIMULATED_SCREEN_CONTEXT : '',
+          contextNote: contextVisible ? screenContext.trim() : '',
         }),
       });
       const data = await res.json();
@@ -62,12 +59,13 @@ export function QuickInvokeOverlay({
   };
 
   const handleQuickAction = (action: 'summarize' | 'task' | 'reply') => {
+    if (!contextVisible || !screenContext.trim()) { setPreview('Paste screen text first. Android screen capture requires a native app.'); return; }
     if (action === 'summarize') {
       void runQuickPrompt('Summarize this screen conversation in one sentence.');
     } else if (action === 'task') {
       void runQuickPrompt('Extract the single concrete task and deadline from this screen.');
     } else {
-      setDraft('Latency is 14ms with 0.2% loss—good for 11 PM cutover.');
+      void runQuickPrompt('Draft a reply to the pasted screen text without inventing facts.');
     }
   };
 
@@ -110,41 +108,6 @@ export function QuickInvokeOverlay({
       aria-modal="true"
       aria-label="Aether Quick-Invoke Assistant"
     >
-      {/* Simulated background app context */}
-      <div
-        className="absolute inset-0 z-0 flex flex-col bg-surface-container-lowest px-page-margin pt-safe gap-gutter-md select-none"
-        onClick={onClose}
-        aria-hidden="true"
-      >
-        <div className="flex items-center justify-between py-gutter-sm border-b border-outline-variant/40">
-          <div className="flex items-center gap-gutter-sm">
-            <Icon name="arrow_back" className="text-title-md text-on-surface-variant" />
-            <div className="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface font-title text-label-lg">
-              AR
-            </div>
-            <div>
-              <p className="font-body text-label-lg text-on-surface">Alex Rivera</p>
-              <p className="font-mono text-mono-sm text-outline">Signal · Online</p>
-            </div>
-          </div>
-          <Icon name="call" className="text-title-md text-outline" />
-        </div>
-
-        <div className="flex flex-col gap-gutter-sm pt-1">
-          <div className="max-w-[85%] p-gutter-md rounded-md rounded-bl-sm bg-surface-container-low border border-outline-variant/40">
-            <p className="font-body text-body-md text-on-surface-variant">
-              Deploying the Tailscale relay patch tonight at 11 PM. Can you check the exit node
-              latency before we cut over?
-            </p>
-          </div>
-          <div className="self-end max-w-[78%] p-gutter-md rounded-md rounded-br-sm bg-cosmic-blue/40 border border-sapphire/30">
-            <p className="font-body text-body-md text-on-surface">
-              Running diagnostics now, give me 2 mins.
-            </p>
-          </div>
-        </div>
-      </div>
-
       <button
         type="button"
         aria-label="Dismiss Quick-Invoke overlay"
@@ -214,12 +177,14 @@ export function QuickInvokeOverlay({
         </div>
 
         <div className="flex flex-col gap-gutter-sm">
+          <label className="font-label text-label-md text-on-surface-variant">Screen context (paste text)</label>
+          <textarea aria-label="Paste screen context" value={screenContext} onChange={e => { setScreenContext(e.target.value); setContextVisible(Boolean(e.target.value.trim())); }} rows={3} className="rounded-md bg-surface-container-low p-2 text-on-surface border border-outline-variant" />
           {contextVisible && (
             <div className="flex items-center justify-between gap-2 px-3 min-h-[44px] rounded-DEFAULT bg-cosmic-blue/25 border border-sapphire/50 text-on-surface">
               <div className="flex items-center gap-gutter-xs min-w-0">
                 <Icon name="visibility" className="text-body-md text-primary shrink-0" />
                 <span className="font-mono text-mono-sm text-primary truncate">
-                  Screen: Signal · Text + Snapshot
+                  Pasted screen text
                 </span>
               </div>
               <button

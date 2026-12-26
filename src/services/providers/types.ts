@@ -54,7 +54,8 @@ export interface ProviderAdapter {
   id: ProviderId;
   stream: (
     req: ProviderStreamRequest,
-    signal: AbortSignal
+    signal: AbortSignal,
+    env?: Record<string, string | undefined>
   ) => AsyncGenerator<StreamEvent, void, unknown>;
 }
 

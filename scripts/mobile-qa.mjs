@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+const context = await browser.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+const page=await context.newPage();page.setDefaultTimeout(5000);const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+const origin=process.env.QA_URL || 'http://127.0.0.1:39871';
+let payload;
+await page.route('**/api/**',async route=>{
+ const path=new URL(route.request().url()).pathname;
+ if(path==='/api/health')return route.fulfill({json:{providers:{google:true,openai:true},mcpRelay:false}});
+ if(path==='/api/chat/stream'){payload=route.request().postDataJSON();return route.fulfill({contentType:'text/event-stream',body:'data: {"type":"text","text":"QA mock response"}\n\ndata: {"type":"done","model":"qa","provider":"openai","latencyMs":10}\n\n'});}
+ return route.fulfill({status:503,json:{error:'QA credentials not configured'}});
+});
+const checks=[];
+async function check(name,fn){try{await fn();checks.push(name);console.log('PASS',name);}catch(e){console.log('FAIL',name,e.message.slice(0,300));process.exitCode=1;}}
+await page.goto(origin);await page.waitForTimeout(950);
+await check('Mobile app renders',async()=>{assert.equal(await page.title(),'Aether Deck');assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth),true);});
+await check('Inference controls',async()=>{await page.getByRole('button',{name:/Kernel Ops/}).click();await page.getByRole('tab',{name:/OpenAI/i}).click();await page.getByRole('radio',{name:'High'}).click();await page.getByRole('button',{name:'Close Quick Inference',exact:true}).click();});
+await check('Streaming request and response',async()=>{await page.locator('textarea:visible').first().fill('QA only, do not infer');await page.getByRole('button',{name:'Send message',exact:true}).click();await page.getByText('QA mock response',{exact:true}).waitFor({timeout:4000});assert.equal(payload.reasoningEffort,'High');assert.equal(payload.provider,'openai');});
+await check('Settings drawer and all 8 tabs',async()=>{await page.getByRole('button',{name:'Open right settings drawer'}).click();for(const label of ['Lockbox','MCP','Tools','Memory','Sensors','Python','Theme','Library']){await page.getByRole('tab',{name:label,exact:true}).click();await page.waitForTimeout(100);assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth),true);}});
+await check('Theme range controls',async()=>{await page.getByRole('tab',{name:'Theme',exact:true}).click();const ranges=page.locator('input[type=range]:visible');assert.ok(await ranges.count()>0);const range=ranges.first();const before=await range.inputValue();await range.focus();await range.press('ArrowRight');if(await range.inputValue()===before)await range.press('ArrowLeft');assert.notEqual(await range.inputValue(),before);});
+await check('Python does not simulate success',async()=>{await page.getByRole('tab',{name:'Python',exact:true}).click();await page.getByRole('button',{name:'Run',exact:true}).click();await page.getByText(/No Python runtime is installed/).waitFor();});
+console.log('SETTINGS BUTTONS',await page.locator('button:visible').evaluateAll(xs=>xs.map(x=>[x.getAttribute('aria-label'),x.innerText])));
+await check('Quick invoke context empty and editable',async()=>{
+ await page.getByRole('button',{name:'Close right settings drawer',exact:true}).click();
+ await page.getByRole('button',{name:'Open Quick-Invoke Overlay',exact:true}).click();
+ const input=page.getByRole('textbox',{name:'Paste screen context'}); await input.waitFor(); assert.equal(await input.inputValue(),'');
+ await input.fill('Synthetic QA screen text'); await page.getByText('Pasted screen text',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Close overlay',exact:true}).click();
+});
+await check('History drawer and search',async()=>{
+ await page.getByRole('button',{name:'Open left history drawer',exact:true}).click();
+ await page.getByPlaceholder('Search chat history...').fill('unmatched QA term');
+ await page.getByRole('button',{name:'Close history drawer',exact:true}).click();
+});
+await check('Field tools open',async()=>{
+ for(const label of ['Bubble Level','OCR Reader','QR Scan']){
+   await page.getByRole('button',{name:label,exact:true}).click();
+   const dialog=page.getByRole('dialog'); await dialog.waitFor();
+   const close=dialog.getByRole('button',{name:/close/i}).last();
+   await close.click();
+ }
+});
+await check('Manifest and offline shell',async()=>{await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);const m=await page.evaluate(async()=>await (await fetch('/manifest.webmanifest')).json());assert.equal(m.display,'standalone');assert.equal(m.icons.length,2);await context.setOffline(true);await page.reload();await page.getByRole('button',{name:'Open right settings drawer'}).waitFor();await context.setOffline(false);});
+await check('No uncaught browser exceptions',async()=>assert.deepEqual(errors,[]));
+console.log('PASS COUNT',checks.length);await browser.close();

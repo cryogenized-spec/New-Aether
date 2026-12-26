@@ -124,9 +124,9 @@ async function* parseSseStream(
  */
 export const googleGeminiAdapter: ProviderAdapter = {
   id: 'google',
-  async *stream(req, signal) {
+  async *stream(req, signal, env = process.env) {
     const start = Date.now();
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = env.GEMINI_API_KEY;
     if (!isValidSecret(apiKey)) {
       yield {
         type: 'error',
@@ -260,9 +260,9 @@ export const googleGeminiAdapter: ProviderAdapter = {
  */
 export const openAiResponsesAdapter: ProviderAdapter = {
   id: 'openai',
-  async *stream(req, signal) {
+  async *stream(req, signal, env = process.env) {
     const start = Date.now();
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = env.OPENAI_API_KEY;
     if (!isValidSecret(apiKey)) {
       yield {
         type: 'error',
@@ -365,9 +365,9 @@ export const openAiResponsesAdapter: ProviderAdapter = {
  */
 export const anthropicMessagesAdapter: ProviderAdapter = {
   id: 'anthropic',
-  async *stream(req, signal) {
+  async *stream(req, signal, env = process.env) {
     const start = Date.now();
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    const apiKey = env.ANTHROPIC_API_KEY;
     if (!isValidSecret(apiKey)) {
       yield {
         type: 'error',
@@ -473,9 +473,9 @@ function createOpenAiCompatibleAdapter(
 ): ProviderAdapter {
   return {
     id: providerId,
-    async *stream(req, signal) {
+    async *stream(req, signal, env = process.env) {
       const start = Date.now();
-      const apiKey = process.env[envKeyName];
+      const apiKey = env[envKeyName];
       if (!isValidSecret(apiKey)) {
         yield {
           type: 'error',
@@ -488,7 +488,7 @@ function createOpenAiCompatibleAdapter(
 
       const rawBase =
         providerId === 'custom'
-          ? req.customBaseUrl?.trim() || process.env.CUSTOM_LLM_BASE_URL || defaultUrl
+          ? env.CUSTOM_LLM_BASE_URL || ""
           : defaultUrl;
 
       if (providerId === 'custom' && !isSafeExternalUrl(rawBase)) {
@@ -515,6 +515,7 @@ function createOpenAiCompatibleAdapter(
 
       try {
         const response = await fetch(endpoint, {
+          redirect: "error",
           method: 'POST',
           signal,
           headers: {
@@ -612,13 +613,14 @@ export function getProviderAdapter(provider: ProviderId): ProviderAdapter {
 export async function transcribeWithFailover(
   audioBase64: string,
   mimeType: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  env: Record<string, string | undefined> = process.env
 ): Promise<SttResponse> {
   const start = Date.now();
   const audioBytes = Buffer.from(audioBase64, 'base64');
-  const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const cfToken = process.env.CLOUDFLARE_API_TOKEN;
-  const groqKey = process.env.GROQ_API_KEY;
+  const cfAccount = env.CLOUDFLARE_ACCOUNT_ID;
+  const cfToken = env.CLOUDFLARE_API_TOKEN;
+  const groqKey = env.GROQ_API_KEY;
 
   let shouldFailover = false;
   let lastError = 'Voice transcription keys are not configured on the server.';

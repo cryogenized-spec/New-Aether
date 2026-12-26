@@ -1,3 +1,4 @@
+import { apiFetch } from '../apiFetch';
 import type { ProviderStreamRequest, StreamEvent, SttResponse } from './types';
 
 export async function* streamChatCompletion(
@@ -16,7 +17,7 @@ export async function* streamChatCompletion(
 
   let response: Response;
   try {
-    response = await fetch('/api/chat/stream', {
+    response = await apiFetch('/api/chat/stream', {
       method: 'POST',
       signal,
       headers: { 'Content-Type': 'application/json' },
@@ -118,7 +119,7 @@ export async function transcribeAudioBlob(
   }
   const audioBase64 = btoa(binary);
 
-  const res = await fetch('/api/stt', {
+  const res = await apiFetch('/api/stt', {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },

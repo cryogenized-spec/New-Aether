@@ -455,7 +455,7 @@ export function MainChat({
             <button
               type="button"
               onClick={onOpenConnectors}
-              aria-label={`${mcpLiveCount} MCP servers, Python, and Android tools connected`}
+              aria-label={`${mcpLiveCount} MCP relay connections`}
               className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/85 border border-outline-variant/60 text-on-surface shrink-0 active:scale-95 transition-transform cursor-pointer"
             >
               <span className="w-2 h-2 rounded-full bg-success shrink-0" />

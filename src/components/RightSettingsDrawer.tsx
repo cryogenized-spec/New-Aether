@@ -1,3 +1,4 @@
+import { apiFetch, setAccessToken } from '../services/apiFetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ANDROID_TOOL_CATALOG, OVA_CORRIDOR_IMAGE } from '../data/seedData';
 import {
@@ -244,7 +245,7 @@ export function RightSettingsDrawer({
   const [pyCode, setPyCode] = useState(
     'import matplotlib.pyplot as plt\nprint("Wakelock median: 14.2 mAh")'
   );
-  const [pyOutput, setPyOutput] = useState('Ready · CPython 3.12.4 isolated bridge');
+  const [pyOutput, setPyOutput] = useState('Python runtime not installed');
   const [pyBackend, setPyBackend] = useState<PythonBackendKind>(() => getPythonBackend());
 
   const [artFilter, setArtFilter] = useState<ArtifactCategory>('all');
@@ -330,7 +331,7 @@ export function RightSettingsDrawer({
   const handlePing = async (provider: ProviderConfig) => {
     setPingingId(provider.id);
     try {
-      const res = await fetch('/api/ping', {
+      const res = await apiFetch('/api/ping', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -344,7 +345,7 @@ export function RightSettingsDrawer({
         latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : provider.latencyMs,
         status: res.ok ? 'ready' : 'warning',
       });
-      onToast(res.ok ? `${provider.name} ready (${data.latencyMs} ms)` : data.error || 'Ping failed');
+      onToast(res.ok ? `${provider.name} configured (not inference-tested)` : data.error || 'Ping failed');
     } catch {
       onToast('Network error during provider ping');
     } finally {
@@ -489,6 +490,7 @@ export function RightSettingsDrawer({
               </div>
 
               <section className="flex flex-col gap-gutter-sm">
+                <button type="button" onClick={() => { const value = window.prompt("Aether access code (kept in memory until reload)"); if (value !== null) { setAccessToken(value); onToast("Access code updated"); } }} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label">Unlock server access</button>
                 <h3 className="font-title text-title-md text-on-surface">
                   Provider Adapters
                 </h3>
@@ -548,11 +550,12 @@ export function RightSettingsDrawer({
                           {provider.id === 'custom' && (
                             <label className="flex flex-col gap-gutter-xs">
                               <span className="font-label text-label-md text-on-surface-variant">
-                                HTTPS Base URL
+                                Server-configured HTTPS Base URL
                               </span>
                               <input
                                 type="url"
                                 value={provider.endpoint ?? ''}
+                                readOnly
                                 onChange={(e) =>
                                   onUpdateProvider('custom', { endpoint: e.target.value })
                                 }
@@ -590,7 +593,7 @@ export function RightSettingsDrawer({
                             >
                               <Icon name="network_check" className="text-body-md" />
                               <span className="font-label text-label-md">
-                                {pingingId === provider.id ? 'Testing...' : 'Test Ping'}
+                                {pingingId === provider.id ? 'Testing...' : 'Check configuration'}
                               </span>
                             </button>
                             <span className="font-mono text-mono-sm text-outline truncate">
@@ -821,8 +824,8 @@ export function RightSettingsDrawer({
                         url: mcpUrl.trim(),
                         transport: mcpTransport,
                         enabled: true,
-                        lastStatus: 'connected',
-                        toolCount: Math.max(1, mcpTools),
+                        lastStatus: 'disconnected',
+                        toolCount: 0,
                       });
                       setMcpName('');
                       setMcpUrl('wss://');
@@ -893,7 +896,7 @@ export function RightSettingsDrawer({
                           </span>
                         </div>
                         <span className="font-mono text-mono-sm text-primary tabular-nums">
-                          {ep.toolCount} tools · {ep.transport}
+                          Saved configuration · {ep.transport}
                         </span>
                         <span className="font-mono text-mono-sm text-outline break-all">
                           {ep.url}
@@ -1515,14 +1518,14 @@ export function RightSettingsDrawer({
                     <Icon name="terminal" className="text-title-md text-secondary shrink-0" />
                     <div className="min-w-0">
                       <h3 className="font-title text-title-md text-on-surface truncate">
-                        CPython 3.12.4
+                        Python runtime
                       </h3>
                       <p className="font-mono text-mono-sm text-outline truncate">
-                        runPython(code) · 128 MB
+                        runPython(code) · runtime required
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono text-mono-sm text-success shrink-0">Ready</span>
+                  <span className="font-mono text-mono-sm text-warning shrink-0">Not installed</span>
                 </header>
 
                 <div className="flex flex-col gap-gutter-xs">
@@ -1557,7 +1560,7 @@ export function RightSettingsDrawer({
 
                 <div className="p-gutter-sm rounded-DEFAULT bg-surface-container-lowest/80 border border-outline-variant/40">
                   <span className="font-label text-label-sm text-outline block mb-1">
-                    Preloaded stack
+                    Planned packages (not installed)
                   </span>
                   <p className="font-mono text-mono-sm text-primary break-words">
                     {PRELOADED_PYTHON_PACKAGES.join(' · ')}
@@ -1592,8 +1595,8 @@ export function RightSettingsDrawer({
                   <button
                     type="button"
                     onClick={() => {
-                      setPyOutput('Sandbox memory cleared · CPython 3.12.4 ready');
-                      onToast('Python sandbox reset');
+                      setPyOutput('Output cleared · runtime not installed');
+                      onToast('Python output cleared');
                     }}
                     className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-gutter-md rounded-DEFAULT bg-error-container/30 border border-error/40 text-error font-label text-label-md active:scale-95 transition-transform cursor-pointer"
                   >

@@ -1,3 +1,4 @@
+import { apiFetch } from '../apiFetch';
 import {
   getAdvertisedCapabilities,
   type CapabilitiesConfigMap,
@@ -102,7 +103,7 @@ export async function resolveLockboxRelayToken(): Promise<{
   }
 
   try {
-    const res = await fetch('/api/mcp/relay-session', { method: 'POST' });
+    const res = await apiFetch('/api/mcp/relay-session', { method: 'POST' });
     const data = await res.json();
     if (!res.ok || !data?.token) {
       return {
@@ -167,7 +168,7 @@ export class RemoteMcpRelayClient {
     }
 
     const validated = normalizeRelayEndpoint(endpointUrl);
-    if (!validated.ok) {
+    if (validated.ok === false) {
       this.setState('error', validated.error);
       this.emitLog('sys', 'validate', validated.error);
       return;
