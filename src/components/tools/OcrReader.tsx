@@ -132,7 +132,12 @@ export function OcrReader({
     try {
       const tesseract = await import('tesseract.js');
       setOcrStatus('Initializing language worker...');
+      const ocrBase = new URL('/ocr/', window.location.origin).href;
       worker = await tesseract.createWorker('eng', 1, {
+        workerPath: ocrBase + 'worker.min.js',
+        corePath: ocrBase + 'tesseract-core-lstm.wasm.js',
+        langPath: ocrBase,
+        workerBlobURL: false,
         logger: (m: { status?: string; progress?: number }) => {
           if (m.status) {
             setOcrStatus(m.status);

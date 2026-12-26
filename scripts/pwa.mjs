@@ -1,9 +1,16 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 async function files(dir) {
   return (await Promise.all((await readdir(dir,{withFileTypes:true})).map(d=>d.isDirectory()?files(join(dir,d.name)):[join(dir,d.name)]))).flat();
 }
+// Bundle executable OCR assets locally; no remote worker scripts or language downloads.
+await mkdir('dist/ocr', { recursive: true });
+for (const [source, name] of [
+  ['node_modules/tesseract.js/dist/worker.min.js', 'worker.min.js'],
+  ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'tesseract-core-lstm.wasm.js'],
+  ['node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'eng.traineddata.gz'],
+]) await copyFile(source, 'dist/ocr/' + name);
 const entries = {};
 for (const f of (await files('dist')).sort()) {
   if (f.endsWith('/sw.js') || f.endsWith('.map') || f.endsWith('/_headers')) continue;
