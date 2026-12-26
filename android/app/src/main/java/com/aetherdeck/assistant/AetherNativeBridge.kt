@@ -27,9 +27,13 @@ class AetherNativeBridge(
     private val onDismissOverlay: (() -> Unit)? = null,
     private val onExpandToApp: ((String) -> Unit)? = null
 ) {
-    private val accessAlias = "aether_mother_base_access_v1"
-    private val accessPrefs get() = context.getSharedPreferences("aether_mother_base_access", Context.MODE_PRIVATE)
-    private fun validOrigin(origin: String): Boolean = MotherBaseTransport.validOrigin(origin)
+    private val accessAlias = "aether_backend_access_v1"
+    private val accessPrefs get() = context.getSharedPreferences("aether_secure_access", Context.MODE_PRIVATE)
+    private fun validOrigin(origin: String): Boolean {
+        val uri = Uri.parse(origin)
+        return uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null &&
+            uri.path.isNullOrEmpty() && uri.query == null && uri.fragment == null
+    }
     private fun accessKey(create: Boolean): SecretKey? {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val current = store.getKey(accessAlias, null) as? SecretKey
@@ -42,6 +46,7 @@ class AetherNativeBridge(
             .setRandomizedEncryptionRequired(true).build())
         return generator.generateKey()
     }
+    @JavascriptInterface
     fun saveServerAccess(origin: String, token: String): Boolean {
         if (!validOrigin(origin) || token.isBlank() || token.length > 4096) return false
         return try {
@@ -54,6 +59,7 @@ class AetherNativeBridge(
                 .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()
         } catch (_: Exception) { false }
     }
+    @JavascriptInterface
     fun loadServerAccess(origin: String): String {
         if (!validOrigin(origin) || accessPrefs.getString("origin", null) != origin) return ""
         return try {
@@ -66,15 +72,57 @@ class AetherNativeBridge(
             String(cipher.doFinal(encrypted), Charsets.UTF_8)
         } catch (_: Exception) { "" }
     }
+    @JavascriptInterface
     fun clearServerAccess(): Boolean = accessPrefs.edit().clear().commit()
 
+    private val motherAlias = "aether_mother_base_access_v1"
+    private val motherPrefs get() = context.getSharedPreferences("aether_mother_base_access", Context.MODE_PRIVATE)
+    private fun validMotherOrigin(origin: String): Boolean = MotherBaseTransport.validOrigin(origin)
+    private fun motherKey(create: Boolean): SecretKey? {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val current = store.getKey(motherAlias, null) as? SecretKey
+        if (current != null || !create) return current
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(motherAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build())
+        return generator.generateKey()
+    }
+    fun saveMotherAccess(origin: String, token: String): Boolean {
+        if (!validMotherOrigin(origin) || token.isBlank() || token.length > 4096) return false
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, motherKey(true))
+            cipher.updateAAD(origin.toByteArray(Charsets.UTF_8))
+            val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+            motherPrefs.edit().putString("origin", origin)
+                .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()
+        } catch (_: Exception) { false }
+    }
+    fun loadMotherAccess(origin: String): String {
+        if (!validMotherOrigin(origin) || motherPrefs.getString("origin", null) != origin) return ""
+        return try {
+            val key = motherKey(false) ?: return ""
+            val iv = Base64.decode(motherPrefs.getString("iv", "") ?: "", Base64.NO_WRAP)
+            val encrypted = Base64.decode(motherPrefs.getString("ciphertext", "") ?: "", Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            cipher.updateAAD(origin.toByteArray(Charsets.UTF_8))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        } catch (_: Exception) { "" }
+    }
+    fun clearMotherAccess(): Boolean = motherPrefs.edit().clear().commit()
+
     @JavascriptInterface
-    fun motherOrigin(): String = accessPrefs.getString("origin", null) ?: ""
+    fun motherOrigin(): String = motherPrefs.getString("origin", null) ?: ""
     @JavascriptInterface
-    fun motherPaired(): Boolean = loadServerAccess(motherOrigin()).isNotBlank()
+    fun motherPaired(): Boolean = loadMotherAccess(motherOrigin()).isNotBlank()
     @JavascriptInterface
     fun motherPair(origin: String, token: String): Boolean {
-        if (!saveServerAccess(origin, token)) return false
+        if (!saveMotherAccess(origin, token)) return false
         MotherBaseTransport.schedule(context.applicationContext)
         return true
     }
@@ -82,19 +130,19 @@ class AetherNativeBridge(
     fun motherDisconnect() {
         MotherBaseTransport.stopStream()
         MotherBaseTransport.cancelSchedule(context.applicationContext)
-        clearServerAccess()
+        clearMotherAccess()
     }
     @JavascriptInterface
     fun motherRequest(path: String, method: String, body: String): String {
         val origin = motherOrigin()
-        return MotherBaseTransport.startJob(context.applicationContext, origin, loadServerAccess(origin), path, method, body)
+        return MotherBaseTransport.startJob(context.applicationContext, origin, loadMotherAccess(origin), path, method, body)
     }
     @JavascriptInterface
     fun motherPoll(id: String): String = MotherBaseTransport.poll(id)
     @JavascriptInterface
     fun motherStreamStart() {
         val origin = motherOrigin()
-        MotherBaseTransport.startStream(context.applicationContext, origin, loadServerAccess(origin))
+        MotherBaseTransport.startStream(context.applicationContext, origin, loadMotherAccess(origin))
         MotherBaseTransport.schedule(context.applicationContext)
     }
     @JavascriptInterface
@@ -111,6 +159,7 @@ class AetherNativeBridge(
     @Volatile private var voiceResult = ""
     private val voiceAad = "aether-groq-voice-v1".toByteArray(Charsets.UTF_8)
 
+    @JavascriptInterface
     fun saveGroqVoiceKey(value: String): Boolean {
         val token = value.trim()
         if (token.isBlank() || token.length > 4096 || token.any { it.isWhitespace() }) return false
@@ -134,10 +183,13 @@ class AetherNativeBridge(
             String(cipher.doFinal(encrypted), Charsets.UTF_8)
         } catch (_: Exception) { "" }
     }
+    @JavascriptInterface
     fun hasGroqVoiceKey(): Boolean = groqVoiceKey().isNotBlank()
 
+    @JavascriptInterface
     fun clearGroqVoiceKey(): Boolean = voicePrefs.edit().clear().commit()
 
+    @JavascriptInterface
     fun startGroqTranscription(audioBase64: String, mimeType: String): String {
         val token = groqVoiceKey()
         if (token.isBlank() || audioBase64.isBlank() || audioBase64.length > 34_952_540) return ""
@@ -210,6 +262,7 @@ class AetherNativeBridge(
         return job
     }
 
+    @JavascriptInterface
     fun pollGroqTranscription(job: String): String {
         if (job != voiceJob) return JSONObject().put("status", 409).put("error", "Voice request no longer active.").toString()
         val result = voiceResult
@@ -217,6 +270,7 @@ class AetherNativeBridge(
         return ""
     }
 
+    @JavascriptInterface
     fun cancelGroqTranscription(job: String) {
         if (job == voiceJob) { voiceConnection.get()?.disconnect(); voiceJob = ""; voiceResult = "" }
     }

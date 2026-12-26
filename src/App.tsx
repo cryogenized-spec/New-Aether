@@ -1,3 +1,6 @@
+import {Icon} from "./components/Icon";
+import MotherBaseCockpit, {request as motherRequest} from './screens/MotherBaseCockpit';
+import {AgentRegistryPanel} from './components/AgentRegistryPanel';
 import { apiFetch } from './services/apiFetch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavigationDrawer } from './components/NavigationDrawer';
@@ -150,6 +153,12 @@ const DEFAULT_RELAY_CONFIG: RelayConfig = {
 };
 
 export default function App() {
+  const mother = window.AetherNative as unknown as {motherPaired?:()=>boolean;motherLive?:()=>boolean;motherStreamStart?:()=>void;motherStreamStop?:()=>void};
+  const nativeMother = typeof mother?.motherPaired === 'function';
+  const [motherPanel,setMotherPanel]=useState<'closed'|'cockpit'|'agents'>(()=>new URLSearchParams(location.search).has('tab')?'cockpit':'closed');
+  const [motherOnline,setMotherOnline]=useState(false);
+  useEffect(()=>{if(!nativeMother)return;const tick=()=>setMotherOnline(!!mother.motherLive?.()); if(mother.motherPaired?.())mother.motherStreamStart?.(); const timer=setInterval(tick,1000);return()=>{clearInterval(timer);mother.motherStreamStop?.();};},[nativeMother]);
+
   // Cold-boot only splash (< 800 ms) — skip splash when invoked as Android Assist baby screen or direct shortcut
   const [nativeAssistMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -477,6 +486,7 @@ export default function App() {
 
   // Initialize Remote MCP Relay client once
   useEffect(() => {
+    if (nativeMother) return;
     const client = new RemoteMcpRelayClient({
       getTools: () => capabilitiesRef.current,
       getCapabilitiesConfig: () => capabilitiesConfigRef.current,
@@ -1002,6 +1012,18 @@ export default function App() {
           )
         );
         openFieldTool(chosen.id);
+        return;
+      }
+
+      if (nativeMother && projectForRequest.motherAgentId && (projectForRequest.motherExecution === 'mother_base' || (projectForRequest.motherExecution === 'auto' && mother.motherLive?.()))) {
+        setIsStreaming(true);
+        const id = 'a-'+Date.now();
+        try {
+          const out = await motherRequest<{assistant_message:{content:string}}>('/api/chat',{message:fullUserContent,session_id:threadId,agent_id:projectForRequest.motherAgentId,preferred_tier:projectForRequest.motherTier??'auto',use_tools:true});
+          setThreads(prev=>prev.map(t=>t.id===threadId?{...t,messages:[...t.messages,{id,role:'assistant',content:out.assistant_message.content,timestamp:formatTimeNow()}]}:t));
+        } catch(e) {
+          setThreads(prev=>prev.map(t=>t.id===threadId?{...t,messages:[...t.messages,{id,role:'assistant',content:'Mother Base request failed. Check Activity before retrying: '+String(e),timestamp:formatTimeNow(),isError:true}]}:t));
+        } finally {setIsStreaming(false);}
         return;
       }
 
@@ -2230,6 +2252,13 @@ export default function App() {
           />
         )}
 
+        {nativeMother && !nativeAssistMode && <div className="relative z-20 flex items-center justify-end gap-2 px-3 py-1 bg-surface-container-low/90">
+          <button type="button" aria-label="Open Mother Base" onClick={()=>setMotherPanel('cockpit')} className="inline-flex items-center gap-1 text-label-sm text-primary"><Icon name="dns" /> <span>Mother Base</span><span className={motherOnline?'text-success':'text-on-surface-variant'}>{motherOnline?'●':'○'}</span></button>
+          <button type="button" onClick={()=>setMotherPanel('agents')} className="text-label-sm text-secondary">Agents</button>
+        </div>}
+        {nativeMother && motherPanel!=='closed' && <div className="absolute inset-0 z-[90] bg-[#080c18] flex flex-col">
+          {motherPanel==='cockpit'?<><div className="flex gap-2 p-2"><button onClick={()=>setMotherPanel('agents')}>Agent sync</button><button onClick={()=>setMotherPanel('closed')}>Return to Aether</button></div><div className="flex-1 min-h-0 overflow-hidden"><MotherBaseCockpit onClose={()=>setMotherPanel('closed')}/></div></>:<AgentRegistryPanel projects={projects} onChange={setProjects} onClose={()=>setMotherPanel('closed')}/>}
+        </div>}
         {/* Primary Workspace Canvas */}
         <div
           className={`relative z-10 flex-1 min-h-0 w-full flex flex-col overflow-hidden ${

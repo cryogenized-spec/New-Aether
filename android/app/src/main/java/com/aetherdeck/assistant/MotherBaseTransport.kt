@@ -40,8 +40,8 @@ internal object MotherBaseTransport {
             uri.userInfo == null && uri.path.isNullOrEmpty() && uri.query == null && uri.fragment == null &&
             (uri.port == -1 || uri.port in 1..65535)
     }
-    private val getRoutes = setOf("/api/health", "/api/mobile/sync", "/api/chat/history", "/api/approvals", "/api/notifications", "/api/activity", "/api/routines", "/api/soul", "/api/pulse", "/api/events/stream")
-    private val postRoutes = setOf("/api/chat", "/api/chat/clear", "/api/stt/transcribe", "/api/approvals", "/api/notifications/ack", "/api/pause", "/api/relay", "/api/routines", "/api/soul")
+    private val getRoutes = setOf("/api/agents", "/api/health", "/api/mobile/sync", "/api/chat/history", "/api/approvals", "/api/notifications", "/api/activity", "/api/routines", "/api/soul", "/api/pulse", "/api/events/stream")
+    private val postRoutes = setOf("/api/agents", "/api/chat", "/api/chat/clear", "/api/stt/transcribe", "/api/approvals", "/api/notifications/ack", "/api/pause", "/api/relay", "/api/routines", "/api/soul")
     private fun connect(origin: String, token: String, path: String, method: String, accept: String): HttpURLConnection {
         require(validOrigin(origin) && path.startsWith("/api/") && !path.contains("..") && !path.contains("\\") &&
             method in setOf("GET", "POST")) { "Invalid Mother Base route" }
@@ -210,7 +210,7 @@ internal object MotherBaseTransport {
     fun backgroundCheck(context: Context) {
         val bridge = AetherNativeBridge(context)
         val origin = bridge.motherOrigin()
-        val token = bridge.loadServerAccess(origin)
+        val token = bridge.loadMotherAccess(origin)
         if (token.isBlank()) return
         val result = request(origin, token, "/api/notifications?unacked=1&limit=50", "GET", "")
         if (result.optBoolean("ok")) result.optJSONObject("data")?.let {

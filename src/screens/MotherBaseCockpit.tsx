@@ -18,7 +18,7 @@ type Bridge = {
 };
 const native = () => window.AetherNative as unknown as Bridge;
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
-async function request<T = Obj>(path: string, body?: Obj): Promise<T> {
+export async function request<T = Obj>(path: string, body?: Obj): Promise<T> {
   const b = native();
   const job = b.motherRequest(path, body === undefined ? 'GET' : 'POST', JSON.stringify(body ?? {}));
   // Bridge jobs are asynchronous; never block the UI thread.
@@ -37,7 +37,7 @@ const query = new URLSearchParams(location.search);
 const assist = query.get('mode') === 'assist';
 const tabList: Tab[] = ['chat', 'approvals', 'notifications', 'activity', 'routines', 'settings'];
 const initialTab = query.get('tab') as Tab;
-export default function MotherBaseCockpit() {
+export default function MotherBaseCockpit({onClose}: {onClose?:()=>void}) {
   const b = native();
   const [paired, setPaired] = useState(() => b.motherPaired());
   const [origin, setOrigin] = useState(() => b.motherOrigin());
@@ -110,7 +110,7 @@ export default function MotherBaseCockpit() {
     const resume = () => { if (document.visibilityState === 'visible') { b.motherStreamStart(); void hydrate(); } };
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('mother-resume', resume);
-    return () => { clearInterval(tick); b.motherStreamStop(); document.removeEventListener('visibilitychange', resume); window.removeEventListener('mother-resume', resume); };
+    return () => { clearInterval(tick); if (!onClose) b.motherStreamStop(); document.removeEventListener('visibilitychange', resume); window.removeEventListener('mother-resume', resume); };
   }, [paired, hydrate]);
   useEffect(() => { if (paired) void hydrate(); }, [paired, tab, filter, toolsOnly, hydrate]);
   useEffect(() => { if (tab === 'chat') bottom.current?.scrollIntoView({block:'end'}); }, [messages, tab]);
@@ -184,9 +184,9 @@ export default function MotherBaseCockpit() {
   };
   const displayTab = (t: Tab) => { setDetail(null); setTab(t); };
   const focused = query.get('id');
-  return <main className={'mother-cockpit'+(assist?' mother-assist':'')} style={{'--aether-chat-size':font+'px'} as CSSProperties}>
+  return <main className={'mother-cockpit'+(assist?' mother-assist':'')} style={{'--aether-chat-size':font+'px', ...(onClose?{height:'100%'}:{})} as CSSProperties}>
     <header><div><strong>{sync?.agent_name || 'Aether'}</strong><small><i className={live?'live':''}/>{live?'Mother Base live':paired?'Not live · last sync '+(sync?.timestamp_sast?.slice(11,19) || '—'):'Mother Base · unpaired'}{sync?.paused?' · Paused':''}</small></div>
-      <div className="mother-actions"><button aria-label="Refresh" onClick={()=>void hydrate()}><RefreshCw size={18}/></button><button aria-label="Settings" onClick={()=>displayTab('settings')}><Settings size={18}/></button>{assist&&<button aria-label="Close" onClick={()=>b.dismissAssistOverlay?.()}><X size={18}/></button>}</div>
+      <div className="mother-actions">{onClose&&<button aria-label="Return to Aether" onClick={onClose}><X size={18}/></button>}<button aria-label="Refresh" onClick={()=>void hydrate()}><RefreshCw size={18}/></button><button aria-label="Settings" onClick={()=>displayTab('settings')}><Settings size={18}/></button>{assist&&<button aria-label="Close" onClick={()=>b.dismissAssistOverlay?.()}><X size={18}/></button>}</div>
     </header>
     {error && <div className="mother-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
     {!paired ? <section className="mother-content"><h2>Pair with Mother Base</h2><label>Server origin<input placeholder="http://100.x.x.x:8787" value={origin} onChange={e=>setOrigin(e.target.value)}/></label><label>Pairing token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)}/></label><small>Obtain the pairing token locally using deck-core token. Provider keys stay on the laptop.</small><button onClick={()=>setTool("bubble_level")}>Offline field tools</button><button className="mother-primary" onClick={pair} disabled={!token.trim()}>Pair</button></section> : <>
