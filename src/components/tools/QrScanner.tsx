@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 
 interface QrScannerProps {
+  compact?: boolean;
   onSendToChat: (text: string) => void;
   onToast: (msg: string) => void;
 }
@@ -90,7 +91,7 @@ function createNativeDetector(): NativeBarcodeDetector | null {
   }
 }
 
-export function QrScanner({ onSendToChat, onToast }: QrScannerProps) {
+export function QrScanner({ compact = false, onSendToChat, onToast }: QrScannerProps) {
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [engineLabel, setEngineLabel] = useState<'BarcodeDetector' | 'jsQR'>(() =>
@@ -369,14 +370,14 @@ export function QrScanner({ onSendToChat, onToast }: QrScannerProps) {
             playsInline
             muted
             autoPlay
-            className="w-full h-[230px] object-cover"
+            className={`w-full object-contain ${compact ? "h-[230px]" : "h-[62dvh]"}`}
           />
           {/* Corner Targeting Reticle */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 flex items-center justify-center"
           >
-            <div className="w-40 h-40 rounded-lg border-2 border-sapphire/80 shadow-[0_0_0_999px_rgba(7,8,18,0.45)]" />
+            <div className={`rounded-lg border-2 border-sapphire/80 shadow-[0_0_0_999px_rgba(7,8,18,0.45)] ${compact ? "w-40 h-40" : "w-[65%] aspect-square"}`} />
           </div>
           <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-obsidian/85 border border-sapphire/50 font-mono text-mono-sm text-primary">
             Align QR or barcode inside frame

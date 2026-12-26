@@ -14,6 +14,12 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import java.net.URL
+import java.util.UUID
+import javax.net.ssl.HttpsURLConnection
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class AetherNativeBridge(
     private val context: Context,
@@ -68,6 +74,129 @@ class AetherNativeBridge(
     }
     @JavascriptInterface
     fun clearServerAccess(): Boolean = accessPrefs.edit().clear().commit()
+
+    private val voicePrefs get() = context.getSharedPreferences("aether_secure_voice", Context.MODE_PRIVATE)
+    private val voiceRunning = AtomicBoolean(false)
+    private val voiceConnection = AtomicReference<HttpsURLConnection?>(null)
+    @Volatile private var voiceJob = ""
+    @Volatile private var voiceResult = ""
+    private val voiceAad = "aether-groq-voice-v1".toByteArray(Charsets.UTF_8)
+
+    @JavascriptInterface
+    fun saveGroqVoiceKey(value: String): Boolean {
+        val token = value.trim()
+        if (token.isBlank() || token.length > 4096 || token.any { it.isWhitespace() }) return false
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, accessKey(true))
+            cipher.updateAAD(voiceAad)
+            val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+            voicePrefs.edit().putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()
+        } catch (_: Exception) { false }
+    }
+    private fun groqVoiceKey(): String {
+        return try {
+            val key = accessKey(false) ?: return ""
+            val iv = Base64.decode(voicePrefs.getString("iv", "") ?: "", Base64.NO_WRAP)
+            val encrypted = Base64.decode(voicePrefs.getString("ciphertext", "") ?: "", Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            cipher.updateAAD(voiceAad)
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        } catch (_: Exception) { "" }
+    }
+    @JavascriptInterface
+    fun hasGroqVoiceKey(): Boolean = groqVoiceKey().isNotBlank()
+
+    @JavascriptInterface
+    fun clearGroqVoiceKey(): Boolean = voicePrefs.edit().clear().commit()
+
+    @JavascriptInterface
+    fun startGroqTranscription(audioBase64: String, mimeType: String): String {
+        val token = groqVoiceKey()
+        if (token.isBlank() || audioBase64.isBlank() || audioBase64.length > 34_952_540) return ""
+        if (!voiceRunning.compareAndSet(false, true)) return ""
+        val job = UUID.randomUUID().toString()
+        voiceJob = job
+        voiceResult = ""
+        Thread {
+            var connection: HttpsURLConnection? = null
+            val start = System.currentTimeMillis()
+            fun publish(result: JSONObject) { if (voiceJob == job) voiceResult = result.toString() }
+            try {
+                val audio = Base64.decode(audioBase64, Base64.DEFAULT)
+                if (audio.size > 25_000_000) throw IllegalArgumentException("Audio too large")
+                val type = mimeType.substringBefore(';').lowercase()
+                val extension = when (type) {
+                    "audio/webm", "video/webm" -> "webm"
+                    "audio/ogg", "application/ogg" -> "ogg"
+                    "audio/wav", "audio/x-wav" -> "wav"
+                    "audio/mp4", "audio/m4a", "audio/x-m4a" -> "m4a"
+                    "audio/mpeg" -> "mp3"
+                    "audio/flac" -> "flac"
+                    else -> "webm"
+                }
+                val boundary = "Aether" + UUID.randomUUID().toString().replace("-", "")
+                val url = URL("https://api.groq.com/openai/v1/audio/transcriptions")
+                val conn = url.openConnection() as HttpsURLConnection
+                connection = conn
+                voiceConnection.set(conn)
+                conn.requestMethod = "POST"
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 12_000
+                conn.readTimeout = 35_000
+                conn.doOutput = true
+                conn.setRequestProperty("Authorization", "Bearer " + token)
+                conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary)
+                conn.setChunkedStreamingMode(16384)
+                conn.outputStream.use { out ->
+                    fun part(name: String, value: String) {
+                        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n").toByteArray(Charsets.UTF_8))
+                    }
+                    part("model", "whisper-large-v3-turbo")
+                    part("response_format", "json")
+                    out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"recording." + extension + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").toByteArray(Charsets.UTF_8))
+                    out.write(audio)
+                    out.write(("\r\n--" + boundary + "--\r\n").toByteArray(Charsets.UTF_8))
+                }
+                val status = conn.responseCode
+                if (status in 200..299) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val text = JSONObject(body).optString("text")
+                    publish(JSONObject().put("text", text).put("providerUsed", "groq")
+                        .put("failedOver", false).put("latencyMs", System.currentTimeMillis() - start))
+                } else {
+                    val error = when (status) {
+                        401, 403 -> "Groq rejected the device voice key. Check it in Lockbox."
+                        429 -> "Groq voice quota reached. Try again later."
+                        else -> "Groq voice transcription HTTP " + status
+                    }
+                    publish(JSONObject().put("status", status).put("error", error))
+                }
+            } catch (_: Exception) {
+                publish(JSONObject().put("status", 503).put("error", "Direct Groq voice request failed. Check network and recording size."))
+            } finally {
+                connection?.disconnect()
+                voiceConnection.set(null)
+                voiceRunning.set(false)
+            }
+        }.start()
+        return job
+    }
+
+    @JavascriptInterface
+    fun pollGroqTranscription(job: String): String {
+        if (job != voiceJob) return JSONObject().put("status", 409).put("error", "Voice request no longer active.").toString()
+        val result = voiceResult
+        if (result.isNotEmpty()) { voiceResult = ""; return result }
+        return ""
+    }
+
+    @JavascriptInterface
+    fun cancelGroqTranscription(job: String) {
+        if (job == voiceJob) { voiceConnection.get()?.disconnect(); voiceJob = ""; voiceResult = "" }
+    }
 
     @JavascriptInterface
     fun isNativeApk(): Boolean = true

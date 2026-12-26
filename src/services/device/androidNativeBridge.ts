@@ -8,6 +8,12 @@ export interface AssistScreenPayload {
 }
 
 export interface NativeAndroidBridge {
+  saveGroqVoiceKey?: (value: string) => boolean;
+  hasGroqVoiceKey?: () => boolean;
+  clearGroqVoiceKey?: () => boolean;
+  startGroqTranscription?: (audio: string, mime: string) => string;
+  pollGroqTranscription?: (job: string) => string;
+  cancelGroqTranscription?: (job: string) => void;
   saveServerAccess?: (origin: string, token: string) => boolean;
   loadServerAccess?: (origin: string) => string;
   clearServerAccess?: () => boolean;

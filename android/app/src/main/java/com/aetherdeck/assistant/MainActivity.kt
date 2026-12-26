@@ -118,6 +118,11 @@ class MainActivity : AppCompatActivity() {
                 host == "assist" -> {
                     targetBuilder.appendQueryParameter("mode", "assist")
                 }
+                host == "chat" -> {
+                    targetBuilder.appendQueryParameter("handoff", "1")
+                    val prompt = data?.getQueryParameter("prompt")
+                    if (!prompt.isNullOrBlank()) targetBuilder.appendQueryParameter("prompt", prompt.take(500))
+                }
                 else -> {
                     val prompt = data?.getQueryParameter("prompt")
                     if (!prompt.isNullOrBlank()) {

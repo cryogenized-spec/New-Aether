@@ -31,7 +31,6 @@ interface MainChatProps {
   onOpenSettingsDrawer: () => void;
   onOpenInferenceSheet: () => void;
   onOpenConnectors: () => void;
-  onOpenQuickInvoke: () => void;
   onOpenFieldTool: (toolId: FieldToolId) => void;
   universalInbox?: UniversalInboxProps;
   attachedInboxThread?: InboxThreadRecord | null;
@@ -406,7 +405,6 @@ export function MainChat({
   onOpenSettingsDrawer,
   onOpenInferenceSheet,
   onOpenConnectors,
-  onOpenQuickInvoke,
   onOpenFieldTool,
   universalInbox,
   attachedInboxThread,
@@ -458,14 +456,6 @@ export function MainChat({
         </button>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenQuickInvoke}
-            aria-label="Open Quick-Invoke Overlay"
-            className="min-w-[44px] min-h-[44px] w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-full bg-surface/80 border border-outline-variant/60 text-primary active:scale-95 transition-transform cursor-pointer"
-          >
-            <Icon name="layers" className="text-title-md" />
-          </button>
           <button
             type="button"
             onClick={onOpenSettingsDrawer}

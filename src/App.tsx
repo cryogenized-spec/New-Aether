@@ -220,6 +220,10 @@ export default function App() {
       INITIAL_ANDROID_PERMISSIONS
     )
   );
+  const [globalPrompt, setGlobalPrompt] = useState<string>(() =>
+    readAetherKey(STORAGE_KEYS.GLOBAL_PROMPT, 'You are Aether, a helpful, practical personal assistant. Be accurate, professional, concise when appropriate, and transparent about uncertainty.')
+  );
+  useEffect(() => { writeAetherKey(STORAGE_KEYS.GLOBAL_PROMPT, globalPrompt); }, [globalPrompt]);
   const [projects, setProjects] = useState<ProjectConfig[]>(() =>
     readAetherKey<ProjectConfig[]>(STORAGE_KEYS.PROJECTS, INITIAL_PROJECTS).map(p => p.inferenceOverride ? {...p, inferenceOverride: normalizeInference(p.inferenceOverride)} : p)
   );
@@ -342,6 +346,32 @@ export default function App() {
     () => threads[0]?.id ?? INITIAL_THREADS[0].id
   );
 
+  // Consume an explicit Android Assistant expansion once, preserving the short conversation and draft.
+  useEffect(() => {
+    if (nativeAssistMode || new URLSearchParams(window.location.search).get('handoff') !== '1') return;
+    const url = new URL(window.location.href);
+    let draft = url.searchParams.get('prompt') ?? '';
+    let handoff: {projectId?: string; turns?: Array<{role:'user'|'assistant';content:string}>; draft?: string; createdAt?: number} = {};
+    try {
+      const raw = window.localStorage.getItem('aether.assistHandoff');
+      window.localStorage.removeItem('aether.assistHandoff');
+      if (raw) { const value = JSON.parse(raw); if (Date.now() - value.createdAt < 120000 && value.createdAt <= Date.now()) handoff = value; }
+    } catch { /* use draft passed by Android */ }
+    if (typeof handoff.draft === 'string') draft = handoff.draft;
+    const turns = Array.isArray(handoff.turns) ? handoff.turns.filter(t => (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string').slice(-12) : [];
+    const projectId = projects.some(p => p.id === handoff.projectId) ? handoff.projectId! : projects[0].id;
+    if (turns.length || draft) {
+      const id = crypto.randomUUID(), now = formatTimeNow();
+      const messages: ChatMessage[] = turns.map(t => ({id:crypto.randomUUID(),role:t.role,content:t.content,timestamp:now}));
+      setThreads(prev => [{id, projectId, title:(turns[0]?.content || draft).slice(0,44), group:'Today', lastResponseAt:now, subtitle:'Android Assistant', messages}, ...prev]);
+      setActiveProjectId(projectId); setActiveThreadId(id); setMainView('chat');
+      if (draft) setDraftInsert(draft);
+    }
+    url.searchParams.delete('handoff'); url.searchParams.delete('prompt');
+    window.history.replaceState({}, '', url);
+  }, []);
+
+
   const shellRef = useRef<HTMLDivElement | null>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
   const swipeStartRef = useRef<{ relX: number; width: number; x: number; y: number } | null>(null);
@@ -418,7 +448,8 @@ export default function App() {
 
   const closeFieldTool = useCallback(() => {
     setActiveFieldTool(null);
-  }, []);
+    if (nativeAssistMode) setActiveSurface('quick_invoke_overlay');
+  }, [nativeAssistMode]);
 
   // Probe device sensors & APIs on mount and on manual Rescan
   const rescanCapabilities = useCallback(
@@ -1217,6 +1248,7 @@ export default function App() {
       });
 
       const effectiveSystemPrompt = [
+        globalPrompt,
         projectForRequest.systemPrompt,
         librarianRes.contextBlock,
         ...preflight.groundedToolData,
@@ -1449,6 +1481,7 @@ export default function App() {
       threads,
       activeProject,
       activeInference,
+      globalPrompt,
       projects,
       memoryPrefs,
       providers,
@@ -1502,6 +1535,26 @@ export default function App() {
     const id=crypto.randomUUID(),threadId=crypto.randomUUID(),now=formatTimeNow();
     const project:ProjectConfig={id,name,description,systemPrompt,icon,inferenceOverride,shortTag:name.slice(0,2).toUpperCase(),gradientLabel:'Sapphire · Amethyst',threadCount:1,defaultMcpIds:[],pythonEnabled:false,androidToolIds:[],useMemory:true};
     setProjects(prev=>[project,...prev]);setThreads(prev=>[{id:threadId,projectId:id,title:'New Session',group:'Today',lastResponseAt:now,subtitle:'Today · '+now+' · '+(inferenceOverride??activeInference).model,messages:[]},...prev]);setActiveProjectId(id);setActiveThreadId(threadId);setMainView('chat');showToast('Created '+name);
+  };
+  const deleteProject = (projectId: string) => {
+    if (isStreaming || projectId === 'general') return;
+    const removed = projects.find(p => p.id === projectId);
+    if (!removed) return;
+    const general: ProjectConfig = projects.find(p => p.id === 'general') ?? {
+      id: 'general', name: 'General', shortTag: 'GE', icon: 'chat', gradientLabel: 'Sapphire · Amethyst',
+      threadCount: 0, systemPrompt: '', defaultMcpIds: [], pythonEnabled: false, androidToolIds: [], useMemory: true
+    };
+    const nextProjects = projects.filter(p => p.id !== projectId && p.id !== 'general');
+    const nextThreads = threads.map(t => t.projectId === projectId ? {...t, projectId:'general'} : t);
+    if (!nextThreads.length) nextThreads.push({id:crypto.randomUUID(), projectId:'general', title:'New chat',group:'Today',lastResponseAt:'',subtitle:'',messages:[]});
+    setProjects([general, ...nextProjects]); setThreads(nextThreads);
+    setSaved(prev => prev.map(item => item.projectId === projectId ? {...item, projectId:'general'} : item));
+    if (activeProjectId === projectId) {
+      setActiveProjectId('general');
+      setActiveThreadId(nextThreads.find(t => t.projectId === 'general')?.id ?? nextThreads[0].id);
+      setMainView('home');
+    }
+    showToast('Deleted '+removed.name+'; chats kept in General');
   };
   const uploadArtifact=async(file:File)=>{
     try{const item=await storeArtifactFile(file,activeProject.name,activeThread.id);setArtifacts(prev=>[item,...prev]);showToast('Saved '+file.name+' locally');}
@@ -2193,7 +2246,6 @@ export default function App() {
               onOpenHistoryDrawer={() => openSurface('left_history')}
               onOpenInferenceSheet={() => openSurface('quick_inference')}
               onOpenSettingsDrawer={() => openSurface('right_settings')}
-              onOpenQuickInvoke={() => openSurface('quick_invoke_overlay')}
               onOpenFieldTool={openFieldTool}
               universalInbox={universalInboxProps}
               onSubmitPrompt={(text, attachments) => handleNewThread(text, attachments)}
@@ -2222,7 +2274,6 @@ export default function App() {
               onOpenSettingsDrawer={() => openSurface('right_settings')}
               onOpenInferenceSheet={() => openSurface('quick_inference')}
               onOpenConnectors={() => openSurface('right_settings', 'connectors')}
-              onOpenQuickInvoke={() => openSurface('quick_invoke_overlay')}
               onOpenFieldTool={openFieldTool}
               universalInbox={universalInboxProps}
               attachedInboxThread={attachedInboxThread}
@@ -2322,6 +2373,8 @@ export default function App() {
               threads={threads}
               onBack={() => {setActiveProjectId(activeThread.projectId);setMainView('chat');}}
               onSelectProject={(id) => setActiveProjectId(id)}
+              onDeleteProject={deleteProject}
+              deletionDisabled={isStreaming}
               onSaveProject={(updated) => {
                 setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
                 showToast(`Saved ${updated.name} settings`);
@@ -2365,6 +2418,8 @@ export default function App() {
 
         {/* Right Edge Slide-Over Drawer (Lockbox, MCP + Relay, Device Sensors, Python, Theme, Library) */}
         <RightSettingsDrawer
+          globalPrompt={globalPrompt}
+          onUpdateGlobalPrompt={setGlobalPrompt}
           open={activeSurface === 'right_settings'}
           activeTab={settingsTab}
           onSelectTab={setSettingsTab}
@@ -2469,6 +2524,7 @@ export default function App() {
         {/* Field Utility Tool Sheet (Bubble Level, OCR Reader, QR Scanner) */}
         <FieldToolSheet
           activeTool={activeFieldTool}
+          compact={nativeAssistMode}
           onSelectTool={openFieldTool}
           onClose={closeFieldTool}
           onSendToChat={handleFieldToolSendToChat}
@@ -2513,7 +2569,8 @@ export default function App() {
 
         {/* Bottom Touch-Draggable Sheet: Quick-Invoke Overlay (Android Assist Baby Screen) */}
         <QuickInvokeOverlay
-          open={activeSurface === 'quick_invoke_overlay'}
+          open={nativeAssistMode && activeSurface === 'quick_invoke_overlay'}
+          globalPrompt={globalPrompt}
           nativeAssistMode={nativeAssistMode}
           activeProject={activeProject}
           inference={conversationInference}

@@ -7,6 +7,7 @@ import { QrScanner } from './QrScanner';
 
 interface FieldToolSheetProps {
   activeTool: FieldToolId | null;
+  compact?: boolean;
   onSelectTool: (tool: FieldToolId) => void;
   onClose: () => void;
   onSendToChat: (text: string) => void;
@@ -22,6 +23,7 @@ const FIELD_TOOL_TABS: Array<{ id: FieldToolId; label: string; title: string; ic
 
 export function FieldToolSheet({
   activeTool,
+  compact = false,
   onSelectTool,
   onClose,
   onSendToChat,
@@ -68,25 +70,25 @@ export function FieldToolSheet({
       aria-modal="true"
       aria-label={currentMeta.title}
     >
-      <button
+      {compact && <button
         type="button"
         aria-label="Close field tool sheet"
         onClick={onClose}
         className="flex-1 min-h-0 bg-obsidian/75 backdrop-blur-sm cursor-pointer"
-      />
+      />}
 
       <section
-        style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
-        className="relative z-20 max-h-[90%] w-full min-h-0 rounded-t-[28px] bg-surface/96 backdrop-blur-2xl border-t border-x border-sapphire/45 flex flex-col shadow-2xl shadow-obsidian/95 transition-transform duration-150 sheet-enter aether-glass overflow-hidden"
+        style={compact && dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
+        className={`relative z-20 w-full min-h-0 bg-surface/96 backdrop-blur-2xl flex flex-col overflow-hidden ${compact ? "max-h-[90%] rounded-t-[28px] border-t border-x border-sapphire/45 shadow-2xl shadow-obsidian/95 transition-transform duration-150 sheet-enter" : "h-full flex-1"}`}
       >
         {/* Touch-Draggable Grab Pill + Header */}
         <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          onTouchStart={compact ? handleTouchStart : undefined}
+          onTouchMove={compact ? handleTouchMove : undefined}
+          onTouchEnd={compact ? handleTouchEnd : undefined}
           className="px-gutter-md pt-2.5 pb-gutter-sm border-b border-outline-variant/50 bg-obsidian/80 flex flex-col gap-2 shrink-0"
         >
-          <div className="w-11 h-1.5 rounded-full bg-outline-variant/80 mx-auto" />
+          {compact && <div className="w-11 h-1.5 rounded-full bg-outline-variant/80 mx-auto" />}
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -144,13 +146,14 @@ export function FieldToolSheet({
           )}
           {activeTool === 'ocr_reader' && (
             <OcrReader
+              compact={compact}
               onSendToChat={onSendToChat}
               onSaveToArtifacts={onSaveToArtifacts}
               onToast={onToast}
             />
           )}
           {activeTool === 'qr_scanner' && (
-            <QrScanner onSendToChat={onSendToChat} onToast={onToast} />
+            <QrScanner compact={compact} onSendToChat={onSendToChat} onToast={onToast} />
           )}
         </div>
       </section>

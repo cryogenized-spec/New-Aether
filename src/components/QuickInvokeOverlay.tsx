@@ -19,6 +19,7 @@ interface QuickInvokeOverlayProps {
   open: boolean;
   nativeAssistMode?: boolean;
   activeProject: ProjectConfig;
+  globalPrompt: string;
   inference: InferenceSelection;
   onClose: () => void;
   onExpandToChat: (initialPrompt?: string) => void;
@@ -29,6 +30,7 @@ export function QuickInvokeOverlay({
   open,
   nativeAssistMode = false,
   activeProject,
+  globalPrompt,
   inference,
   onClose,
   onExpandToChat,
@@ -39,6 +41,7 @@ export function QuickInvokeOverlay({
   const [assistPayload, setAssistPayload] = useState<AssistScreenPayload | null>(null);
   const [pasteBoxOpen, setPasteBoxOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [quickTurns, setQuickTurns] = useState<Array<{role:'user'|'assistant';content:string}>>([]);
   const [busy, setBusy] = useState(false);
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
@@ -82,7 +85,14 @@ export function QuickInvokeOverlay({
   };
 
   const handleExpand = (prompt?: string) => {
-    if (nativeAssistMode && expandNativeAssistToApp(prompt ?? '')) return;
+    if (nativeAssistMode) {
+      try {
+        window.localStorage.setItem('aether.assistHandoff', JSON.stringify({
+          projectId: activeProject.id, turns: quickTurns, draft: prompt ?? '', createdAt: Date.now()
+        }));
+      } catch { /* draft fallback passed directly to Android */ }
+      if (expandNativeAssistToApp(prompt ?? '')) return;
+    }
     onExpandToChat(prompt);
   };
 
@@ -156,8 +166,9 @@ export function QuickInvokeOverlay({
           model: inference.model,
           reasoningEffort: inference.reasoningEffort,
           message: prompt,
-          systemInstruction: `${activeProject.systemPrompt}\nRespond in 1–2 crisp sentences suited for a compact Android Assistant baby screen.`,
+          systemInstruction: [globalPrompt, activeProject.systemPrompt, "Respond briefly for the compact Android Assistant overlay."].filter(Boolean).join("\n\n"),
           contextNote: combinedContext,
+          history: quickTurns.slice(-12),
         }),
       });
       const data = await res.json();
@@ -165,6 +176,7 @@ export function QuickInvokeOverlay({
         setPreview(data.error || 'Unable to reach inference provider right now.');
       } else {
         setPreview(data.text);
+        setQuickTurns(previous => [...previous, {role:"user",content:prompt}, {role:"assistant",content:String(data.text ?? "")}].slice(-12) as Array<{role:"user"|"assistant";content:string}>);
       }
     } catch {
       setPreview('Network error reaching the server runtime.');

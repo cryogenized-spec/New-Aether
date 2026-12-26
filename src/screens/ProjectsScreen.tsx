@@ -13,6 +13,8 @@ interface ProjectsScreenProps {
   onBack: () => void;
   onSelectProject: (projectId: string) => void;
   onSaveProject: (updated: ProjectConfig) => void;
+  onDeleteProject: (id: string) => void;
+  deletionDisabled: boolean;
   onOpenThread: (threadId: string) => void;
 }
 
@@ -26,6 +28,8 @@ export function ProjectsScreen({
   onBack,
   onSelectProject,
   onSaveProject,
+  onDeleteProject,
+  deletionDisabled,
   onOpenThread,
 }: ProjectsScreenProps) {
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0];
@@ -39,6 +43,7 @@ export function ProjectsScreen({
   const [draftPython, setDraftPython] = useState<boolean>(activeProject.pythonEnabled);
   const [draftAndroidIds, setDraftAndroidIds] = useState<string[]>(activeProject.androidToolIds);
   const [editingIcon, setEditingIcon] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     setDraftOverride(activeProject.inferenceOverride);setDraftMemory(activeProject.useMemory!==false);setDraftDescription(activeProject.description??"");
@@ -49,6 +54,7 @@ export function ProjectsScreen({
     setDraftPython(activeProject.pythonEnabled);
     setDraftAndroidIds(activeProject.androidToolIds);
     setEditingIcon(false);
+    setConfirmDelete(false);
   }, [activeProject]);
 
   const chars = draftPrompt.length;
@@ -107,6 +113,15 @@ export function ProjectsScreen({
 
       <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4 pb-safe">
         <div className="w-full flex flex-col gap-5">
+          {activeProject.id !== 'general' && <section className="flex flex-col gap-2 rounded-md border border-outline-variant/60 p-3">
+            {confirmDelete ? <>
+              <p className="text-body-sm">Delete {activeProject.name}? Its {projectThreads.length} chat thread(s) will move to General. Project instructions and overrides will be removed.</p>
+              <div className="flex gap-2">
+                <button type="button" className="flex-1 min-h-[44px] rounded-full border border-outline-variant" onClick={() => setConfirmDelete(false)}>Cancel</button>
+                <button type="button" disabled={deletionDisabled} className="flex-1 min-h-[44px] rounded-full border border-error text-error" onClick={() => onDeleteProject(activeProject.id)}>Delete project</button>
+              </div>
+            </> : <button type="button" disabled={deletionDisabled} onClick={() => setConfirmDelete(true)} className="min-h-[44px] rounded-full border border-error/60 text-error disabled:opacity-40">Delete project</button>}
+          </section>}
           {/* Project Header Card */}
           <section className="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col gap-gutter-md aether-glass">
             <div className="flex items-center justify-between gap-2">

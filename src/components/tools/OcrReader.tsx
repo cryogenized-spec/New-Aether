@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 
 interface OcrReaderProps {
+  compact?: boolean;
   onSendToChat: (text: string) => void;
   onSaveToArtifacts: (text: string, sourceName: string) => void;
   onToast: (msg: string) => void;
 }
 
 export function OcrReader({
+  compact = false,
   onSendToChat,
   onSaveToArtifacts,
   onToast,
@@ -259,7 +261,7 @@ export function OcrReader({
             playsInline
             muted
             autoPlay
-            className="w-full max-h-[300px] object-contain"
+            className={`w-full object-contain ${compact ? "max-h-[300px]" : "h-[58dvh]"}`}
           />
           <div className="p-2.5 bg-obsidian/90 border-t border-outline-variant/40 flex justify-center">
             <button
@@ -279,7 +281,7 @@ export function OcrReader({
           <img
             src={imagePreviewUrl}
             alt="Selected document for OCR"
-            className="w-full max-h-[240px] object-contain bg-obsidian/80"
+            className={`w-full object-contain bg-obsidian/80 ${compact ? "max-h-[240px]" : "max-h-[55dvh]"}`}
           />
           <div className="p-2.5 border-t border-outline-variant/40 flex items-center justify-between gap-2">
             <span className="font-mono text-mono-sm text-on-surface-variant min-w-0 break-all">

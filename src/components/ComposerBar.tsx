@@ -145,7 +145,7 @@ export function ComposerBar({
           : 'Cloudflare Whisper V3 and Groq fallback are not configured.';
       onBannerError?.({
         code: status === 429 ? 'quota_429' : 'missing_key',
-        message: `${msg} Configure CLOUDFLARE_API_TOKEN or GROQ_API_KEY on the server.`,
+        message: msg,
       });
     } finally {
       setTranscribing(false);

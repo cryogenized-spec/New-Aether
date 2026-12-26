@@ -42,6 +42,8 @@ import { Icon } from './Icon';
 import { ToggleSwitch } from './ToggleSwitch';
 
 interface RightSettingsDrawerProps {
+  globalPrompt: string;
+  onUpdateGlobalPrompt: (value: string) => void;
   open: boolean;
   activeTab: SettingsTab;
   onSelectTab: (tab: SettingsTab) => void;
@@ -92,6 +94,7 @@ interface RightSettingsDrawerProps {
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'lockbox', label: 'Lockbox', icon: 'key' },
+  { id: 'assistant', label: 'Assistant', icon: 'chat' },
   { id: 'connectors', label: 'MCP', icon: 'hub' },
   { id: 'tools', label: 'Tools', icon: 'wrench' },
   { id: 'memory', label: 'Memory', icon: 'database' },
@@ -218,6 +221,8 @@ export function RightSettingsDrawer({
   onWipeTelemetry,
   onReplayBoot,
   onToast,
+  globalPrompt,
+  onUpdateGlobalPrompt,
 }: RightSettingsDrawerProps) {
   const [expandedProvider, setExpandedProvider] = useState<VendorId>('nvidia');
   const [pingingId, setPingingId] = useState<string | null>(null);
@@ -226,6 +231,16 @@ export function RightSettingsDrawer({
   const [backendStatus, setBackendStatus] = useState('Not checked');
   const [checkingBackend, setCheckingBackend] = useState(false);
   const [backendReady, setBackendReady] = useState(false);
+  const [voiceKey, setVoiceKey] = useState('');
+  const [voiceConfigured, setVoiceConfigured] = useState(() => window.AetherNative?.hasGroqVoiceKey?.() ?? false);
+  const [voiceStatus, setVoiceStatus] = useState('');
+  const saveVoiceKey = () => {
+    const saved = window.AetherNative?.saveGroqVoiceKey?.(voiceKey.trim()) ?? false;
+    setVoiceKey('');
+    setVoiceConfigured(window.AetherNative?.hasGroqVoiceKey?.() ?? false);
+    setVoiceStatus(saved ? 'Saved securely. Record a voice message to verify.' : 'Could not save the key.');
+  };
+
   const [localWakeBusy, setLocalWakeBusy] = useState(false);
   const [localWakeStatus, setLocalWakeStatus] = useState('');
   const checkBackend = async () => {
@@ -500,6 +515,12 @@ export function RightSettingsDrawer({
 
         {/* Scrollable Panel Body */}
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-gutter-md py-gutter-md pb-safe flex flex-col gap-gutter-md">
+          {activeTab === 'assistant' && <section className="flex flex-col gap-3 min-w-0">
+            <h3 className="font-title text-title-md">Universal system prompt</h3>
+            <p className="text-body-sm text-on-surface-variant">Applies to every conversation and the Android Assistant overlay, alongside any project instructions. Changes are saved on this device.</p>
+            <textarea aria-label="Universal system prompt" value={globalPrompt} onChange={e => onUpdateGlobalPrompt(e.target.value)} className="min-h-[240px] w-full rounded-md bg-surface-container-lowest border border-outline-variant p-3 text-base resize-y" placeholder="Tell Aether how to behave across all projects…" />
+            <p className="text-body-sm text-outline">{globalPrompt.length} characters</p>
+          </section>}
           {/* 1. API LOCKBOX */}
           {activeTab === 'lockbox' && (
             <>
@@ -678,26 +699,20 @@ export function RightSettingsDrawer({
                 </div>
               </section>
 
-              <section className="flex flex-col gap-gutter-sm">
-                <h3 className="font-title text-title-md text-on-surface">
-                  Voice Failover (STT)
-                </h3>
-                <div className="p-gutter-md rounded-md bg-surface/75 border border-outline-variant/60 flex flex-col gap-gutter-sm">
-                  <div className="flex items-center justify-between gap-gutter-sm">
-                    <span className="font-title text-label-lg text-on-surface">
-                      Cloudflare Whisper V3
-                    </span>
-                    <span className="font-mono text-mono-sm text-success">Primary</span>
-                  </div>
-                  <p className="font-mono text-mono-sm text-outline break-words">
-                    @cf/openai/whisper-large-v3-turbo · auto-failover on HTTP 429
-                  </p>
-                  <div className="h-px bg-outline-variant/40" />
-                  <div className="flex items-center justify-between gap-gutter-sm">
-                    <span className="font-title text-label-lg text-on-surface">Groq Whisper</span>
-                    <span className="font-mono text-mono-sm text-electric-blue">Fallback</span>
-                  </div>
-                </div>
+              <section className="flex flex-col gap-3 rounded-md border border-outline-variant/60 p-3 min-w-0">
+                <h3 className="font-title text-title-md">Voice transcription</h3>
+                {window.AetherNative?.saveGroqVoiceKey ? <>
+                  <p className="text-body-sm text-on-surface-variant">Groq Whisper Large v3 Turbo connects directly from your phone. Audio is sent to Groq, not HP OMEN. Use a key from your free Groq account.</p>
+                  <p role="status" className={voiceConfigured ? 'text-success' : 'text-outline'}>{voiceConfigured ? 'Device Groq key stored' : 'Device Groq key not configured'}</p>
+                  <label className="flex flex-col gap-1">
+                    Groq voice API key
+                    <input type="password" value={voiceKey} onChange={e => setVoiceKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="Enter Groq API key" className="w-full rounded-md border border-outline-variant bg-surface-container-lowest p-3 text-base" />
+                  </label>
+                  <button type="button" disabled={!voiceKey.trim()} onClick={saveVoiceKey} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary disabled:opacity-40">Save device voice key</button>
+                  {voiceConfigured && <button type="button" onClick={() => {window.AetherNative?.clearGroqVoiceKey?.();setVoiceConfigured(false);setVoiceStatus('Device voice key removed');}} className="min-h-[44px] text-error">Forget device voice key</button>}
+                  <p role="status" className="text-body-sm">{voiceStatus}</p>
+                  <p className="text-body-sm text-outline">Without a device key, voice uses the existing desktop transcription path. A direct Groq failure is reported rather than silently forwarded.</p>
+                </> : <p className="text-body-sm text-outline">Direct Groq key storage is available in the Android APK. Browser voice uses the existing desktop transcription path.</p>}
               </section>
             </>
           )}

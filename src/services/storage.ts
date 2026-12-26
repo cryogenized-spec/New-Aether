@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   CAPABILITIES: 'aether.capabilities',
   MCP_RELAY_CONFIG: 'aether.mcp.relay',
   TELEMETRY_SETTINGS: 'aether.telemetry.settings',
+  GLOBAL_PROMPT: 'aether.assistant.globalPrompt',
   PROJECTS: 'aether.projects',
   THREADS: 'aether.threads',
   ARTIFACTS: 'aether.artifacts',

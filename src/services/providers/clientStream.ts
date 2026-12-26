@@ -119,6 +119,26 @@ export async function transcribeAudioBlob(
   }
   const audioBase64 = btoa(binary);
 
+  const native = window.AetherNative;
+  if (native?.hasGroqVoiceKey?.()) {
+    if (blob.size > 25000000) throw new Error('Recording exceeds the Groq free-tier 25 MB file limit.');
+    const job = native.startGroqTranscription?.(audioBase64, blob.type || 'audio/webm');
+    if (!job) throw new Error('Unable to start device Groq transcription.');
+    try {
+      for (let attempt = 0; attempt < 120; attempt++) {
+        if (signal?.aborted) throw new Error('Transcription cancelled.');
+        const result = native.pollGroqTranscription?.(job);
+        if (result) {
+          const data = JSON.parse(result);
+          if (data.error) throw Object.assign(new Error(data.error), {status: data.status});
+          return data as SttResponse;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      throw new Error('Direct Groq voice transcription timed out.');
+    } finally { native.cancelGroqTranscription?.(job); }
+  }
+
   const res = await apiFetch('/api/stt', {
     method: 'POST',
     signal,

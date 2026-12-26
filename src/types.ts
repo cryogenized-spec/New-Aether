@@ -13,6 +13,7 @@ export type FieldToolId = 'bubble_level' | 'ocr_reader' | 'qr_scanner';
 
 export type SettingsTab =
   | 'lockbox'
+  | 'assistant'
   | 'connectors'
   | 'tools'
   | 'memory'
