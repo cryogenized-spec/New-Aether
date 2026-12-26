@@ -17,7 +17,7 @@ import org.json.JSONObject
 
 object AetherWebViewFactory {
     const val ASSET_HOST = "appassets.androidplatform.net"
-    const val BASE_URL = "https://$ASSET_HOST/assets/public/index.html"
+    const val BASE_URL = "https://$ASSET_HOST/index.html"
 
     @SuppressLint("SetJavaScriptEnabled")
     fun configure(
@@ -26,9 +26,18 @@ object AetherWebViewFactory {
         transparent: Boolean,
         nativeBridge: AetherNativeBridge
     ) {
+        // Vite emits root-relative /assets, /icons and /src/assets URLs.
+        // Serve the packaged public directory as the origin root, just as the web build expects.
+        val publicAssets = WebViewAssetLoader.AssetsPathHandler(context)
         val assetLoader = WebViewAssetLoader.Builder()
             .setDomain(ASSET_HOST)
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+            .addPathHandler("/", WebViewAssetLoader.PathHandler { path ->
+                if (path.split('/').any { it == ".." || it == "." } || path.contains('\\')) {
+                    WebResourceResponse(null, null, null)
+                } else {
+                    publicAssets.handle("public/" + path.ifEmpty { "index.html" })
+                }
+            })
             .build()
 
         webView.setBackgroundColor(if (transparent) Color.TRANSPARENT else Color.parseColor("#070812"))
