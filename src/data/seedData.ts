@@ -19,24 +19,24 @@ export const VENDOR_MODELS: Record<
   Array<{ id: string; label: string; badge: string; shortLabel: string }>
 > = {
   google: [
-    { id: 'gemini-helium', label: 'gemini-helium', badge: '1M · 185 tok/s', shortLabel: '4H' },
-    { id: 'gemini-4-neon', label: 'gemini-4-neon', badge: '1M · 92 tok/s', shortLabel: '4N' },
+    { id: 'gemini-helium', label: 'gemini-helium', badge: 'Availability unverified', shortLabel: '4H' },
+    { id: 'gemini-4-neon', label: 'gemini-4-neon', badge: 'Availability unverified', shortLabel: '4N' },
   ],
   openai: [
-    { id: 'o3-mini', label: 'o3-mini', badge: '200K · 88 tok/s', shortLabel: 'o3' },
-    { id: 'gpt-4.1', label: 'gpt-4.1', badge: '128K · 96 tok/s', shortLabel: '4.1' },
+    { id: 'o3-mini', label: 'o3-mini', badge: 'Availability unverified', shortLabel: 'o3' },
+    { id: 'gpt-4.1', label: 'gpt-4.1', badge: 'Availability unverified', shortLabel: '4.1' },
   ],
   anthropic: [
     {
       id: 'claude-3-7-sonnet-20250219',
       label: 'claude-3-7-sonnet',
-      badge: '200K · 78 tok/s',
+      badge: 'Availability unverified',
       shortLabel: '3.7',
     },
     {
       id: 'claude-3-5-haiku-20241022',
       label: 'claude-3-5-haiku',
-      badge: '200K · 145 tok/s',
+      badge: 'Availability unverified',
       shortLabel: '3.5',
     },
   ],
@@ -44,28 +44,34 @@ export const VENDOR_MODELS: Record<
     {
       id: 'llama-3.3-70b-versatile',
       label: 'llama-3.3-70b-versatile',
-      badge: '128K · 290 tok/s',
+      badge: 'Availability unverified',
       shortLabel: '70B',
     },
     {
       id: 'deepseek-r1-distill-70b',
       label: 'deepseek-r1-distill-70b',
-      badge: '128K · 240 tok/s',
+      badge: 'Availability unverified',
       shortLabel: 'R1',
     },
   ],
-  nvidia: [{id:"nvidia/nemotron-3.5-lightning-30b-a3b",label:"Nemotron 3.5 Lightning",badge:"NVIDIA NIM · Tools",shortLabel:"N3.5"}],
+  nvidia: [
+    { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super VL', badge: 'NIM · Vision / reasoning', shortLabel: 'Super VL' },
+    { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning', badge: 'NIM · Agentic', shortLabel: 'Lightning' },
+    { id: 'nvidia/nemotron-3-super-120b-a12b', label: 'Nemotron 3 Super', badge: 'NIM · Reasoning', shortLabel: 'Super' },
+    { id: 'nvidia/nemotron-3-nano-30b-a3b', label: 'Nemotron 3 Nano', badge: 'NIM · Text', shortLabel: 'Nano' },
+    { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano Omni', badge: 'NIM · Multimodal', shortLabel: 'Omni' },
+  ],
   custom: [
     {
       id: 'local-qwen-2.5-coder',
       label: 'local-qwen-2.5-coder',
-      badge: '32K · 54 tok/s',
+      badge: 'Availability unverified',
       shortLabel: 'Q2.5',
     },
     {
       id: 'vllm-mistral-small',
       label: 'vllm-mistral-small',
-      badge: '64K · 68 tok/s',
+      badge: 'Availability unverified',
       shortLabel: 'MS',
     },
   ],
@@ -190,7 +196,7 @@ export const INITIAL_PROVIDERS: ProviderConfig[] = [
     serverEnvVar: 'GROQ_API_KEY',
   },
   {
-    id: 'nvidia', name:'NVIDIA NIM', defaultModel:'nvidia/nemotron-3.5-lightning-30b-a3b', models:['nvidia/nemotron-3.5-lightning-30b-a3b'], status:'unconfigured', serverEnvVar:'NVIDIA_API_KEY',
+    id: 'nvidia', name:'NVIDIA NIM', defaultModel:VENDOR_MODELS.nvidia[0].id, models:VENDOR_MODELS.nvidia.map(m => m.id), status:'unconfigured', serverEnvVar:'NVIDIA_API_KEY',
   },
   {
     id: 'custom',
@@ -215,7 +221,7 @@ export const DEFAULT_UI_THEME: UiThemeSettings = {
 };
 
 export const DEFAULT_INFERENCE: InferenceSelection = {
-  provider: 'google',
-  model: 'gemini-helium',
+  provider: 'nvidia',
+  model: VENDOR_MODELS.nvidia[0].id,
   reasoningEffort: 'Auto',
 };

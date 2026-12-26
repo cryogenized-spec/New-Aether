@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isNativeAndroidInboxAvailable } from '../services/inbox/androidInboxBridge';
 import type {
   InboxCacheStats,
@@ -65,6 +66,8 @@ export function NotificationPanel({
     readAetherKey<string[]>(STORAGE_KEYS.NOTIFICATIONS_DISMISSED, [])
   );
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const [panelTop, setPanelTop] = useState(100);
 
   useEffect(() => {
     writeAetherKey(STORAGE_KEYS.NOTIFICATIONS_DISMISSED, dismissed.slice(-80));
@@ -112,7 +115,7 @@ export function NotificationPanel({
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      if (!ref.current?.contains(e.target as Node) && !panelRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -209,7 +212,7 @@ export function NotificationPanel({
         type="button"
         aria-label="Universal Inbox and Notifications"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => { setPanelTop((ref.current?.getBoundingClientRect().bottom ?? 92) + 8); setOpen((v) => !v); }}
         className="relative min-w-[44px] min-h-[44px] rounded-full border border-outline-variant/60 bg-surface/80 inline-flex justify-center items-center text-on-surface active:scale-95 transition-transform cursor-pointer"
       >
         <Icon name="notifications_active" className="text-title-md" />
@@ -220,11 +223,13 @@ export function NotificationPanel({
         )}
       </button>
 
-      {open && (
+      {open && createPortal(
         <section
+          ref={panelRef}
+          style={{ top: panelTop, maxHeight: `calc(100dvh - ${panelTop + 12}px)` }}
           role="region"
           aria-label="Universal Inbox panel"
-          className="absolute right-0 top-full mt-2 z-50 w-[min(344px,calc(100vw-24px))] max-h-[72dvh] overflow-hidden bg-surface/96 backdrop-blur-2xl border border-sapphire/45 rounded-xl shadow-2xl shadow-obsidian/90 flex flex-col aether-glass"
+          className="fixed left-1/2 -translate-x-1/2 z-50 w-[min(398px,calc(100vw-24px))] overflow-hidden bg-surface/96 backdrop-blur-2xl border border-sapphire/45 rounded-xl shadow-2xl shadow-obsidian/90 flex flex-col aether-glass"
         >
           {/* Header */}
           <div className="px-3 pt-2.5 pb-2 border-b border-outline-variant/50 bg-obsidian/80 flex flex-col gap-2 shrink-0">
@@ -253,20 +258,20 @@ export function NotificationPanel({
             </div>
 
             {/* Filter Pills */}
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-4 gap-1 min-w-0">
               {(
                 [
                   { id: 'all', label: 'All' },
                   { id: 'whatsapp', label: 'WA' },
                   { id: 'gmail', label: 'Gmail' },
-                  { id: 'alerts', label: `Alerts${alertCount ? ` (${alertCount})` : ''}` },
+                  { id: 'alerts', label: 'Alerts' },
                 ] as Array<{ id: InboxFilter; label: string }>
               ).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setFilter(tab.id)}
-                  className={`min-h-[44px] px-1.5 rounded-DEFAULT font-mono text-mono-sm transition-colors cursor-pointer truncate ${
+                  className={`min-h-[44px] min-w-0 px-1 rounded-DEFAULT font-label text-label-sm transition-colors cursor-pointer text-center ${
                     filter === tab.id
                       ? 'bg-gradient-to-r from-sapphire to-amethyst text-obsidian font-semibold'
                       : 'bg-surface-container-low/90 border border-outline-variant/50 text-on-surface-variant'
@@ -351,7 +356,7 @@ export function NotificationPanel({
                 <div className="px-2.5 py-1.5 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/45 flex items-center justify-between gap-2 font-mono text-[11px]">
                   <span className="text-on-surface-variant truncate">
                     {nativeBridgeReady
-                      ? 'Android NotificationListener live'
+                      ? 'Android notification bridge available'
                       : 'PWA · Share from WhatsApp or + Clip'}
                   </span>
                   <span
@@ -359,7 +364,7 @@ export function NotificationPanel({
                       nativeBridgeReady ? 'text-success' : 'text-secondary'
                     }`}
                   >
-                    {nativeBridgeReady ? 'LIVE' : 'native_only auto'}
+                    {nativeBridgeReady ? 'AVAILABLE' : 'native_only auto'}
                   </span>
                 </div>
 
@@ -595,7 +600,7 @@ export function NotificationPanel({
               </div>
             )}
           </div>
-        </section>
+        </section>, document.body
       )}
     </div>
   );

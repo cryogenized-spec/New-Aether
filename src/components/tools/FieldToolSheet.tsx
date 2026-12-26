@@ -72,12 +72,12 @@ export function FieldToolSheet({
         type="button"
         aria-label="Close field tool sheet"
         onClick={onClose}
-        className="flex-1 bg-obsidian/75 backdrop-blur-sm cursor-pointer"
+        className="flex-1 min-h-0 bg-obsidian/75 backdrop-blur-sm cursor-pointer"
       />
 
       <section
         style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
-        className="relative z-20 max-h-[90dvh] w-full rounded-t-[28px] bg-surface/96 backdrop-blur-2xl border-t border-x border-sapphire/45 flex flex-col shadow-2xl shadow-obsidian/95 transition-transform duration-150 sheet-enter aether-glass overflow-hidden"
+        className="relative z-20 max-h-[90%] w-full min-h-0 rounded-t-[28px] bg-surface/96 backdrop-blur-2xl border-t border-x border-sapphire/45 flex flex-col shadow-2xl shadow-obsidian/95 transition-transform duration-150 sheet-enter aether-glass overflow-hidden"
       >
         {/* Touch-Draggable Grab Pill + Header */}
         <div
@@ -93,7 +93,7 @@ export function FieldToolSheet({
               <div className="w-9 h-9 rounded-full bg-gradient-to-br from-sapphire/25 to-amethyst/25 border border-sapphire/50 flex items-center justify-center shrink-0">
                 <Icon name={currentMeta.icon} className="text-title-md text-primary" />
               </div>
-              <h2 className="font-headline text-headline-sm text-on-surface truncate">
+              <h2 className="font-headline text-headline-sm text-on-surface break-words">
                 {currentMeta.title}
               </h2>
             </div>
@@ -138,7 +138,7 @@ export function FieldToolSheet({
         </div>
 
         {/* Tool Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-gutter-md py-gutter-md pb-safe">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-gutter-md pt-gutter-md pb-safe-inset">
           {activeTool === 'bubble_level' && (
             <BubbleLevel onSendToChat={onSendToChat} onToast={onToast} />
           )}

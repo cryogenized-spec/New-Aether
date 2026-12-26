@@ -35,6 +35,7 @@ jobs:
       - name: Build Aether Deck web bundle
         run: |
           npm ci
+          npm run lint
           npm run build
 
       - name: Copy dist/ into Android WebView assets

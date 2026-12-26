@@ -640,13 +640,21 @@ export default function App() {
   // Sync server-side provider & MCP Relay token readiness from /api/health
   useEffect(() => {
     let active = true;
-    const refresh = () => apiFetch('/api/health')
+    let refreshId = 0;
+    const refresh = () => {
+      const id = ++refreshId;
+      return apiFetch('/api/health')
       .then((res) => (res.ok ? res.json() : null))
       .then(
         (
           data: { providers?: Record<VendorId, boolean>; mcpRelay?: boolean } | null
         ) => {
-          if (!active || !data) return;
+          if (!active || id !== refreshId) return;
+          if (!data) {
+            setProviders(prev => prev.map(p => ({ ...p, status: 'unconfigured', latencyMs: undefined })));
+            setMcpRelayTokenReady(false);
+            return;
+          }
           if (data.providers) {
             const map = data.providers;
             setProviders((prev) =>
@@ -662,8 +670,9 @@ export default function App() {
         }
       )
       .catch(() => {
-        // Offline or server restarting
+        if (active && id === refreshId) { setProviders(prev => prev.map(p => ({ ...p, status: 'unconfigured', latencyMs: undefined }))); setMcpRelayTokenReady(false); }
       });
+    };
     void refresh();
     window.addEventListener("aether-auth-changed", refresh);
     return () => {

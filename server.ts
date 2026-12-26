@@ -29,6 +29,21 @@ const hasKey = (name: string) => hasEnvKey(name, process.env);
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
+// Allow the packaged WebView to reach an authenticated HTTPS backend.
+app.use('/api', (req, res, next) => {
+  if (req.get('Origin') === 'https://appassets.androidplatform.net') {
+    if (!process.env.AETHER_ACCESS_TOKEN) {
+      res.status(403).json({ error: 'Configure server access authentication for native clients.' });
+      return;
+    }
+    res.setHeader('Access-Control-Allow-Origin', 'https://appassets.androidplatform.net');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
+  }
+  next();
+});
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   const code = process.env.AETHER_ACCESS_TOKEN;

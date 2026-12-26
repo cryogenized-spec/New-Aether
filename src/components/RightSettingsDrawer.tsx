@@ -1,5 +1,5 @@
 import { downloadArtifact } from '../services/workspace';
-import { apiFetch, setAccessToken } from '../services/apiFetch';
+import { apiFetch, getBackendOrigin, setBackendOrigin, setAccessToken } from '../services/apiFetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ANDROID_TOOL_CATALOG, OVA_CORRIDOR_IMAGE } from '../data/seedData';
 import {
@@ -31,7 +31,6 @@ import {
   setPythonBackend,
   type PythonBackendKind,
 } from '../services/pythonBridge';
-import { getKeystoreStatus } from '../services/storage';
 import type {
   AndroidPermissionState,
   ArtifactCategory,
@@ -224,8 +223,27 @@ export function RightSettingsDrawer({
   onReplayBoot,
   onToast,
 }: RightSettingsDrawerProps) {
-  const [expandedProvider, setExpandedProvider] = useState<VendorId>('google');
+  const [expandedProvider, setExpandedProvider] = useState<VendorId>('nvidia');
   const [pingingId, setPingingId] = useState<string | null>(null);
+  const [backendInput, setBackendInput] = useState(() => getBackendOrigin());
+  const [codeInput, setCodeInput] = useState('');
+  const [backendStatus, setBackendStatus] = useState('Not checked');
+  const [checkingBackend, setCheckingBackend] = useState(false);
+  const [backendReady, setBackendReady] = useState(false);
+  const checkBackend = async () => {
+    setCheckingBackend(true); setBackendReady(false);
+    try {
+      if (backendInput.trim()) setBackendOrigin(backendInput);
+      if (codeInput) { setAccessToken(codeInput); setCodeInput(''); }
+      const res = await apiFetch('/api/health', { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error(res.status === 401 ? 'Access code required or incorrect' : `Backend HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.ok !== true || !data.providers) throw new Error('Not an Aether backend');
+      setBackendReady(true); setBackendStatus('Connected — configuration verified');
+    } catch (error) {
+      setBackendStatus(error instanceof Error ? error.message : 'Connection failed');
+    } finally { setCheckingBackend(false); }
+  };
   const [addMcpOpen, setAddMcpOpen] = useState(false);
   const [mcpName, setMcpName] = useState('');
   const [mcpUrl, setMcpUrl] = useState('wss://');
@@ -255,7 +273,6 @@ export function RightSettingsDrawer({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const backdropFileRef = useRef<HTMLInputElement | null>(null);
 
-  const keystore = getKeystoreStatus();
 
   // Live Bubble Level subscription while preview is open
   useEffect(() => {
@@ -407,7 +424,7 @@ export function RightSettingsDrawer({
         type="button"
         aria-label="Close settings drawer"
         onClick={onClose}
-        className="flex-1 bg-obsidian/70 backdrop-blur-sm cursor-pointer"
+        className="flex-1 min-w-0 bg-obsidian/70 backdrop-blur-sm cursor-pointer"
       />
 
       <aside
@@ -415,14 +432,14 @@ export function RightSettingsDrawer({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         style={dragX > 0 ? { transform: `translateX(${dragX}px)` } : undefined}
-        className="relative z-20 w-[86vw] max-w-[340px] h-full bg-surface/96 backdrop-blur-2xl border-l border-outline-variant/70 flex flex-col shadow-2xl shadow-obsidian/90 transition-transform duration-150 aether-glass"
+        className="relative z-20 w-full max-w-[400px] min-w-0 h-full bg-surface/96 backdrop-blur-2xl border-l border-outline-variant/70 flex flex-col shadow-2xl shadow-obsidian/90 transition-transform duration-150 aether-glass"
       >
         {/* Drawer Header + 6 Section Tabs */}
         <header className="px-gutter-md pt-safe pb-gutter-sm border-b border-outline-variant/50 bg-obsidian/75 flex flex-col gap-gutter-sm shrink-0">
           <div className="flex items-center justify-between gap-gutter-sm">
             <div className="flex items-center gap-gutter-sm min-w-0">
               <Icon name="settings" className="text-title-md text-primary shrink-0" />
-              <h2 className="font-headline text-headline-md text-on-surface truncate">
+              <h2 className="font-headline text-headline-md text-on-surface break-words">
                 Deck Settings
               </h2>
             </div>
@@ -439,7 +456,7 @@ export function RightSettingsDrawer({
           <div
             role="tablist"
             aria-label="Settings modules"
-            className="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar pb-1"
+            className="flex flex-wrap justify-center items-center gap-1 pb-1"
           >
             {TABS.map((tab) => {
               const selected = activeTab === tab.id;
@@ -450,7 +467,7 @@ export function RightSettingsDrawer({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => onSelectTab(tab.id)}
-                  className={`shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full font-label text-label-md transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-2 rounded-full font-label text-label-sm transition-colors cursor-pointer whitespace-nowrap ${
                     selected
                       ? 'font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian'
                       : 'bg-surface-container-low/90 border border-outline-variant/60 text-on-surface-variant'
@@ -469,20 +486,24 @@ export function RightSettingsDrawer({
           {/* 1. API LOCKBOX */}
           {activeTab === 'lockbox' && (
             <>
-              <div className="px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-low/80 border border-sapphire/40 flex items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <Icon name="lock" className="text-title-md text-primary shrink-0" />
-                  <span className="font-mono text-mono-sm text-on-surface truncate">
-                    {keystore.backend === 'android-keystore'
-                      ? 'Android Keystore Vault'
-                      : 'Server Secret Vault'}
-                  </span>
-                </div>
-                <span className="font-mono text-mono-sm text-success shrink-0">Active</span>
-              </div>
-
-              <section className="flex flex-col gap-gutter-sm">
-                <button type="button" onClick={() => { const value = window.prompt("Aether access code (kept in memory until reload)"); if (value !== null) { setAccessToken(value); onToast("Access code updated"); } }} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label">Unlock server access</button>
+              <section className="flex flex-col gap-3 rounded-md border border-outline-variant/60 p-3 min-w-0">
+                <h3 className="text-center font-title text-title-md">Backend &amp; credentials</h3>
+                <p className="text-center text-body-sm text-on-surface-variant">Provider API keys belong on your trusted server (HP OMEN / GNOME Keyring), not in this app. Enter the server address and its access code below.</p>
+                <label className="flex flex-col gap-1 min-w-0">
+                  <span className="font-label text-label-md text-center">HTTPS backend address</span>
+                  <input type="url" value={backendInput} onChange={e => { setBackendInput(e.target.value); setBackendReady(false); setBackendStatus('Not checked'); }}
+                    placeholder="https://your-server.example" autoCapitalize="none" spellCheck={false}
+                    className="w-full min-w-0 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest p-3 text-base" />
+                </label>
+                <label className="flex flex-col gap-1 min-w-0">
+                  <span className="font-label text-label-md text-center">Server access code (not API key)</span>
+                  <input type="password" value={codeInput} onChange={e => setCodeInput(e.target.value)} autoComplete="off"
+                    placeholder="Session only" className="w-full min-w-0 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest p-3 text-base" />
+                </label>
+                <button type="button" disabled={checkingBackend} onClick={() => void checkBackend()} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label text-center disabled:opacity-50">{checkingBackend ? 'Checking…' : 'Save & check connection'}</button>
+                <p role="status" className={`text-center text-body-sm break-words ${backendReady ? 'text-success' : 'text-on-surface-variant'}`}>{backendStatus}</p>
+              </section>
+              <section className="flex flex-col gap-gutter-sm min-w-0">
                 <h3 className="font-title text-title-md text-on-surface">
                   Provider Adapters
                 </h3>
@@ -512,7 +533,7 @@ export function RightSettingsDrawer({
                             <div className="font-title text-label-lg text-on-surface truncate">
                               {provider.name}
                             </div>
-                            <div className="font-mono text-mono-sm text-on-surface-variant truncate">
+                            <div className="font-mono text-mono-sm text-on-surface-variant break-all">
                               {provider.defaultModel}
                             </div>
                           </div>
@@ -535,7 +556,7 @@ export function RightSettingsDrawer({
                           <div className="p-gutter-sm rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/50 flex items-center gap-gutter-sm min-w-0">
                             <Icon name="verified_user" className="text-body-lg text-primary shrink-0" />
                             <span className="font-mono text-mono-sm text-on-surface-variant break-all">
-                              Server env: <span className="text-primary">{provider.serverEnvVar}</span>
+                              Backend environment: <span className="text-primary">{provider.serverEnvVar}</span>
                             </span>
                           </div>
 
@@ -552,7 +573,7 @@ export function RightSettingsDrawer({
                                   onUpdateProvider('custom', { endpoint: e.target.value })
                                 }
                                 placeholder="https://api.example.com/v1"
-                                className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none"
+                                className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none"
                               />
                             </label>
                           )}
@@ -566,7 +587,7 @@ export function RightSettingsDrawer({
                               onChange={(e) =>
                                 onUpdateProvider(provider.id, { defaultModel: e.target.value })
                               }
-                              className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none"
+                              className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:ring-1 focus:ring-sapphire focus:outline-none"
                             >
                               {provider.models.map((m) => (
                                 <option key={m} value={m}>
@@ -614,7 +635,7 @@ export function RightSettingsDrawer({
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                          mcpRelayTokenReady || keystore.hardwareBacked ? 'bg-success' : 'bg-warning'
+                          mcpRelayTokenReady ? 'bg-success' : 'bg-warning'
                         }`}
                       />
                       <span className="font-title text-label-lg text-on-surface truncate">
@@ -623,14 +644,10 @@ export function RightSettingsDrawer({
                     </div>
                     <span
                       className={`font-mono text-mono-sm shrink-0 ${
-                        mcpRelayTokenReady || keystore.hardwareBacked ? 'text-success' : 'text-warning'
+                        mcpRelayTokenReady ? 'text-success' : 'text-warning'
                       }`}
                     >
-                      {keystore.hardwareBacked
-                        ? 'Keystore'
-                        : mcpRelayTokenReady
-                        ? 'Ready'
-                        : 'Unconfigured'}
+                      {mcpRelayTokenReady ? 'Configured' : 'Not verified'}
                     </span>
                   </div>
                   <p className="font-mono text-mono-sm text-outline break-all">
@@ -720,7 +737,7 @@ export function RightSettingsDrawer({
                     value={relayConfig.endpointUrl}
                     onChange={(e) => onUpdateRelayUrl(e.target.value)}
                     placeholder="https://aether-relay.workers.dev/mcp"
-                    className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:outline-none"
+                    className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:outline-none"
                   />
                 </label>
 
@@ -771,7 +788,7 @@ export function RightSettingsDrawer({
                   type="button"
                   disabled={relayConfig.killSwitchEngaged}
                   onClick={onTestRelayCall}
-                  className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 text-on-surface-variant font-mono text-mono-sm disabled:opacity-40 active:scale-[0.99] transition-transform cursor-pointer"
+                  className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 text-on-surface-variant font-mono text-mono-sm disabled:opacity-40 active:scale-[0.99] transition-transform cursor-pointer"
                 >
                   Simulate Incoming tools/call ({advertisedCount} ready)
                 </button>
@@ -831,7 +848,7 @@ export function RightSettingsDrawer({
                       value={mcpName}
                       onChange={(e) => setMcpName(e.target.value)}
                       placeholder="Server name (e.g. Termux Bridge)"
-                      className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-body text-base text-on-surface focus:border-sapphire focus:outline-none"
+                      className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-body text-base text-on-surface focus:border-sapphire focus:outline-none"
                     />
                     <input
                       type="text"
@@ -839,7 +856,7 @@ export function RightSettingsDrawer({
                       value={mcpUrl}
                       onChange={(e) => setMcpUrl(e.target.value)}
                       placeholder="wss://tailnet-node:8443/sse"
-                      className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:outline-none"
+                      className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:outline-none"
                     />
                     <div className="grid grid-cols-2 gap-gutter-sm">
                       <select
@@ -964,7 +981,7 @@ export function RightSettingsDrawer({
                     <button
                       type="button"
                       onClick={() => onOpenFieldTool(item.id)}
-                      className="w-full min-h-[44px] rounded-DEFAULT bg-gradient-to-r from-sapphire to-amethyst text-obsidian font-label text-label-md font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
+                      className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-gradient-to-r from-sapphire to-amethyst text-obsidian font-label text-label-md font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
                     >
                       <Icon name="open_in_new" className="text-body-md" />
                       <span>Open {item.title}</span>
@@ -1048,7 +1065,7 @@ export function RightSettingsDrawer({
                         retentionDays: Number(e.target.value) as RetentionDays,
                       })
                     }
-                    className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/95 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:outline-none"
+                    className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/95 border border-outline-variant/60 px-3 py-2 font-mono text-base text-on-surface focus:border-sapphire focus:outline-none"
                   >
                     <option value={7}>7 days (auto-prune)</option>
                     <option value={14}>14 days (auto-prune)</option>
@@ -1121,7 +1138,7 @@ export function RightSettingsDrawer({
                             type="button"
                             disabled={telemetrySettings.paused}
                             onClick={onCaptureLocationSnapshot}
-                            className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-sapphire/45 text-primary font-mono text-mono-sm disabled:opacity-45 active:scale-95 transition-transform cursor-pointer"
+                            className="w-full min-w-0 min-h-[44px] rounded-DEFAULT bg-surface-container-lowest/90 border border-sapphire/45 text-primary font-mono text-mono-sm disabled:opacity-45 active:scale-95 transition-transform cursor-pointer"
                           >
                             Capture On-Demand Location Snapshot
                           </button>
@@ -1795,7 +1812,7 @@ export function RightSettingsDrawer({
           {/* 6. ARTIFACTS LIBRARY (strictly 2 compact columns: grid-cols-2 gap-3) */}
           {activeTab === 'library' && (
             <section className="flex flex-col gap-gutter-md">
-              <div className="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar pb-1">
+              <div className="flex flex-wrap justify-center items-center gap-1 pb-1">
                 {(
                   [
                     { id: 'all', label: 'All' },

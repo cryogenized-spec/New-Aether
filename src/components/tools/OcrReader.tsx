@@ -21,6 +21,7 @@ export function OcrReader({
   const [ocrStatus, setOcrStatus] = useState<string>('');
   const [ocrProgress, setOcrProgress] = useState<number>(0);
   const [extractedText, setExtractedText] = useState<string>('');
+  const [confidence, setConfidence] = useState<number | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -60,6 +61,7 @@ export function OcrReader({
     objectUrlRef.current = url;
     setImagePreviewUrl(url);
     setSourceLabel(label);
+    setExtractedText(''); setConfidence(null); setOcrProgress(0); setOcrStatus('');
     setCameraError(null);
   };
 
@@ -73,7 +75,7 @@ export function OcrReader({
     try {
       stopCamera();
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
       });
       streamRef.current = stream;
@@ -141,11 +143,33 @@ export function OcrReader({
         },
       });
 
-      const result = await worker.recognize(imagePreviewUrl);
+      const img = new Image();
+      img.src = imagePreviewUrl;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(2, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Image processing unavailable');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.filter = 'grayscale(1) contrast(1.5)';
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.SPARSE_TEXT });
+      let result = await worker.recognize(canvas);
+      if (result.data.confidence < 75 || result.data.text.trim().length < 12) {
+        setOcrStatus('Checking original image...');
+        await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.AUTO });
+        const alternative = await worker.recognize(imagePreviewUrl);
+        const score = (r: typeof result) => r.data.confidence * Math.min(1, r.data.text.trim().length / 20);
+        if (score(alternative) > score(result)) result = alternative;
+      }
       const text = (result.data.text || '').trim();
+      setConfidence(Math.round(result.data.confidence));
       setExtractedText(text);
       setOcrProgress(100);
-      setOcrStatus(text ? 'Extraction complete' : 'No legible text detected');
+      setOcrStatus(text ? (result.data.confidence < 75 ? 'Low confidence — check text or retake' : 'Extraction complete — review text') : 'No legible text detected');
       onToast(text ? `Extracted ${text.length} characters` : 'No text detected in image');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'OCR failed';
@@ -192,6 +216,7 @@ export function OcrReader({
         onChange={handleFileChange}
       />
 
+      <p className="text-center text-body-sm text-on-surface-variant">Fill the frame with text, keep it in focus and avoid glare.</p>
       {/* Capture Source Actions */}
       <div className="grid grid-cols-2 gap-2.5">
         <button
@@ -229,7 +254,7 @@ export function OcrReader({
             playsInline
             muted
             autoPlay
-            className="w-full max-h-[240px] object-cover"
+            className="w-full max-h-[300px] object-contain"
           />
           <div className="p-2.5 bg-obsidian/90 border-t border-outline-variant/40 flex justify-center">
             <button
@@ -249,10 +274,10 @@ export function OcrReader({
           <img
             src={imagePreviewUrl}
             alt="Selected document for OCR"
-            className="w-full max-h-[190px] object-contain bg-obsidian/80"
+            className="w-full max-h-[240px] object-contain bg-obsidian/80"
           />
           <div className="p-2.5 border-t border-outline-variant/40 flex items-center justify-between gap-2">
-            <span className="font-mono text-mono-sm text-on-surface-variant truncate">
+            <span className="font-mono text-mono-sm text-on-surface-variant min-w-0 break-all">
               {sourceLabel}
             </span>
             <button
@@ -282,8 +307,8 @@ export function OcrReader({
       {/* Progress Bar */}
       {(isRunningOcr || ocrStatus) && (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between font-mono text-mono-sm">
-            <span className="text-on-surface-variant truncate">{ocrStatus}</span>
+          <div className="flex items-center justify-between gap-2 font-mono text-mono-sm">
+            <span className="text-on-surface-variant min-w-0 break-words">{ocrStatus}</span>
             <span className="text-electric-blue tabular-nums shrink-0">{ocrProgress}%</span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-surface-container-lowest overflow-hidden">
@@ -298,7 +323,7 @@ export function OcrReader({
       {/* Editable Monospace Extracted Text */}
       <label className="flex flex-col gap-1.5">
         <span className="font-label text-label-md text-on-surface-variant">
-          Extracted Text (editable)
+          Extracted Text (editable){confidence !== null ? ` · OCR confidence ${confidence}%` : ''}
         </span>
         <textarea
           rows={5}

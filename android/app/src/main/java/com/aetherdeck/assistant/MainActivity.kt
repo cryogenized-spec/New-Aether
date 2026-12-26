@@ -10,6 +10,10 @@ import android.webkit.WebView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import android.widget.FrameLayout
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
@@ -32,7 +36,17 @@ class MainActivity : AppCompatActivity() {
             transparent = false,
             nativeBridge = bridge
         )
-        setContentView(webView)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val container = FrameLayout(this)
+        container.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        setContentView(container)
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(container)
         AssistContextStore.registerWebView(webView)
 
         requestCorePermissions()
