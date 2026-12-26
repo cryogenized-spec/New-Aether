@@ -10,3 +10,11 @@ coverage/
 server.js
 .dev.vars*
 .cloudflare/
+
+# Android Gradle & generated WebView assets
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+*.apk

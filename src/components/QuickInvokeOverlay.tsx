@@ -1,38 +1,153 @@
 import { apiFetch } from '../services/apiFetch';
-import { useRef, useState } from 'react';
-import type { InferenceSelection, ProjectConfig } from '../types';
+import { useEffect, useRef, useState } from 'react';
+import {
+  dismissNativeAssistOverlay,
+  expandNativeAssistToApp,
+  isNativeAndroidApk,
+  parseQuickFieldToolCommand,
+  parseQuickTimerCommand,
+  readNativeAssistContext,
+  startAndroidTimer,
+  subscribeNativeAssistContext,
+  type AssistScreenPayload,
+} from '../services/device/androidNativeBridge';
+import { runPython } from '../services/pythonBridge';
+import type { FieldToolId, InferenceSelection, ProjectConfig } from '../types';
 import { Icon } from './Icon';
 
 interface QuickInvokeOverlayProps {
   open: boolean;
+  nativeAssistMode?: boolean;
   activeProject: ProjectConfig;
   inference: InferenceSelection;
   onClose: () => void;
   onExpandToChat: (initialPrompt?: string) => void;
+  onOpenFieldTool?: (toolId: FieldToolId) => void;
 }
 
 export function QuickInvokeOverlay({
   open,
+  nativeAssistMode = false,
   activeProject,
   inference,
   onClose,
   onExpandToChat,
+  onOpenFieldTool,
 }: QuickInvokeOverlayProps) {
   const [contextVisible, setContextVisible] = useState(false);
   const [screenContext, setScreenContext] = useState('');
+  const [assistPayload, setAssistPayload] = useState<AssistScreenPayload | null>(null);
+  const [pasteBoxOpen, setPasteBoxOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
   const [preview, setPreview] = useState(
-    'Paste screen text or enter a prompt to begin.'
+    'Ask anything, grab screen context, start a timer, or open a tool.'
   );
+
+  const isNative = isNativeAndroidApk();
+
+  useEffect(() => {
+    if (!open) return;
+    const existing = readNativeAssistContext();
+    if (existing && (existing.screenshotDataUrl || existing.screenText)) {
+      setAssistPayload(existing);
+      if (existing.screenText) {
+        setScreenContext(existing.screenText);
+      }
+      setContextVisible(true);
+      setPreview(
+        existing.screenshotDataUrl
+          ? 'Screen captured via Android Assistant. Ask about it or pick an action.'
+          : 'Screen text captured. Ask about it or pick an action.'
+      );
+    }
+
+    return subscribeNativeAssistContext((payload) => {
+      setAssistPayload(payload);
+      if (payload.screenText) {
+        setScreenContext(payload.screenText);
+      }
+      setContextVisible(true);
+      setPreview('Screen captured via Android Assistant. Ask about it or tap Summarize.');
+    });
+  }, [open]);
 
   if (!open) return null;
 
+  const handleClose = () => {
+    if (nativeAssistMode && dismissNativeAssistOverlay()) return;
+    onClose();
+  };
+
+  const handleExpand = (prompt?: string) => {
+    if (nativeAssistMode && expandNativeAssistToApp(prompt ?? '')) return;
+    onExpandToChat(prompt);
+  };
+
+  const handleGrabScreen = () => {
+    const payload = readNativeAssistContext();
+    if (payload && (payload.screenshotDataUrl || payload.screenText)) {
+      setAssistPayload(payload);
+      if (payload.screenText) setScreenContext(payload.screenText);
+      setContextVisible(true);
+      setPreview('Attached captured Android screen context.');
+    } else if (isNative) {
+      setPreview(
+        'No system screen snapshot arrived yet. Ensure "Use screen context" & "Use screenshot" are enabled in Android Digital Assistant settings.'
+      );
+      setPasteBoxOpen(true);
+    } else {
+      setPasteBoxOpen((v) => !v);
+      setPreview('Paste screen text below (automatic screenshots activate in the Android APK).');
+    }
+  };
+
   const runQuickPrompt = async (prompt: string) => {
+    // 1) Instant native Android timer command (e.g., "start a 5 minute timer")
+    const timerCmd = parseQuickTimerCommand(prompt);
+    if (timerCmd) {
+      const res = startAndroidTimer(timerCmd.seconds, timerCmd.label);
+      setPreview(res.message);
+      return;
+    }
+
+    // 2) Instant Field Tool launch (Bubble Level, OCR Reader, QR Scanner)
+    const fieldTool = parseQuickFieldToolCommand(prompt);
+    if (fieldTool && onOpenFieldTool) {
+      onOpenFieldTool(fieldTool);
+      return;
+    }
+
+    // 3) Direct native Chaquopy Python execution (/py ...)
+    if (prompt.startsWith('/py ')) {
+      setBusy(true);
+      try {
+        const pyRes = await runPython(prompt.slice(4).trim());
+        setPreview(
+          pyRes.exitCode === 0
+            ? `Python (${pyRes.durationMs}ms):\n${pyRes.stdout || '(no output)'}`
+            : pyRes.stderr || pyRes.stdout
+        );
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
+      const combinedContext = [
+        assistPayload?.packageName ? `Active Android app: ${assistPayload.packageName}` : '',
+        assistPayload?.screenshotDataUrl
+          ? '[Android Assistant screenshot attached on-device]'
+          : '',
+        contextVisible ? screenContext.trim() : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       const res = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -41,8 +156,8 @@ export function QuickInvokeOverlay({
           model: inference.model,
           reasoningEffort: inference.reasoningEffort,
           message: prompt,
-          systemInstruction: `${activeProject.systemPrompt}\nRespond in 1–2 crisp sentences suited for a floating overlay.`,
-          contextNote: contextVisible ? screenContext.trim() : '',
+          systemInstruction: `${activeProject.systemPrompt}\nRespond in 1–2 crisp sentences suited for a compact Android Assistant baby screen.`,
+          contextNote: combinedContext,
         }),
       });
       const data = await res.json();
@@ -58,14 +173,23 @@ export function QuickInvokeOverlay({
     }
   };
 
-  const handleQuickAction = (action: 'summarize' | 'task' | 'reply') => {
-    if (!contextVisible || !screenContext.trim()) { setPreview('Paste screen text first. Android screen capture requires a native app.'); return; }
+  const handleQuickAction = (action: 'summarize' | 'task' | 'reply' | 'timer5') => {
+    if (action === 'timer5') {
+      const res = startAndroidTimer(300, 'Quick Timer');
+      setPreview(res.message);
+      return;
+    }
+    if (!contextVisible || (!screenContext.trim() && !assistPayload?.screenshotDataUrl)) {
+      setPasteBoxOpen(true);
+      setPreview('Tap Grab Screen in the Android APK or paste screen text below first.');
+      return;
+    }
     if (action === 'summarize') {
-      void runQuickPrompt('Summarize this screen conversation in one sentence.');
+      void runQuickPrompt('Summarize this screen in one concise sentence.');
     } else if (action === 'task') {
       void runQuickPrompt('Extract the single concrete task and deadline from this screen.');
     } else {
-      void runQuickPrompt('Draft a reply to the pasted screen text without inventing facts.');
+      void runQuickPrompt('Draft a concise reply to this screen content without inventing facts.');
     }
   };
 
@@ -91,10 +215,10 @@ export function QuickInvokeOverlay({
   const handleDragEnd = () => {
     if (dragY > 72) {
       setDragY(0);
-      onClose();
+      handleClose();
     } else if (dragY < -48) {
       setDragY(0);
-      onExpandToChat(draft.trim() || undefined);
+      handleExpand(draft.trim() || undefined);
     } else {
       setDragY(0);
     }
@@ -111,8 +235,10 @@ export function QuickInvokeOverlay({
       <button
         type="button"
         aria-label="Dismiss Quick-Invoke overlay"
-        onClick={onClose}
-        className="absolute inset-0 z-10 bg-obsidian/65 backdrop-blur-sm cursor-pointer"
+        onClick={handleClose}
+        className={`absolute inset-0 z-10 cursor-pointer ${
+          nativeAssistMode ? 'bg-obsidian/30' : 'bg-obsidian/65 backdrop-blur-sm'
+        }`}
       />
 
       <div
@@ -122,7 +248,7 @@ export function QuickInvokeOverlay({
 
       <section
         style={dragY !== 0 ? { transform: `translateY(${dragY}px)` } : undefined}
-        className="relative z-20 w-full max-h-[82dvh] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface/94 backdrop-blur-2xl border-t border-x border-outline-variant/70 px-page-margin pt-1 pb-safe-inset flex flex-col gap-gutter-md shadow-2xl shadow-cosmic-indigo/40 sheet-enter transition-transform duration-150 aether-glass"
+        className="relative z-20 w-full max-h-[78dvh] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface/95 backdrop-blur-2xl border-t border-x border-outline-variant/70 px-page-margin pt-1 pb-safe-inset flex flex-col gap-gutter-sm shadow-2xl shadow-cosmic-indigo/40 sheet-enter transition-transform duration-150 aether-glass"
       >
         {/* Touch-Draggable Grab Pill + Header */}
         <div
@@ -133,7 +259,7 @@ export function QuickInvokeOverlay({
         >
           <button
             type="button"
-            onClick={() => onExpandToChat(draft.trim() || undefined)}
+            onClick={() => handleExpand(draft.trim() || undefined)}
             aria-label="Drag down to dismiss or up to expand to Main Chat"
             className="w-full min-h-[44px] flex items-center justify-center cursor-pointer"
           >
@@ -150,7 +276,7 @@ export function QuickInvokeOverlay({
                   Aether
                 </div>
                 <div className="font-mono text-mono-sm text-on-surface-variant truncate">
-                  {activeProject.name} · Overlay
+                  {activeProject.name} · {isNative ? 'Android Assist' : 'Quick Sheet'}
                 </div>
               </div>
             </div>
@@ -158,7 +284,7 @@ export function QuickInvokeOverlay({
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
-                onClick={() => onExpandToChat(draft.trim() || undefined)}
+                onClick={() => handleExpand(draft.trim() || undefined)}
                 aria-label="Expand to full-screen Main Chat"
                 className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-surface-container-low/80 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer"
               >
@@ -166,7 +292,7 @@ export function QuickInvokeOverlay({
               </button>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 aria-label="Close overlay"
                 className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-surface-container-low/80 border border-outline-variant/60 text-on-surface-variant active:scale-95 transition-transform cursor-pointer"
               >
@@ -176,62 +302,127 @@ export function QuickInvokeOverlay({
           </header>
         </div>
 
-        <div className="flex flex-col gap-gutter-sm">
-          <label className="font-label text-label-md text-on-surface-variant">Screen context (paste text)</label>
-          <textarea aria-label="Paste screen context" value={screenContext} onChange={e => { setScreenContext(e.target.value); setContextVisible(Boolean(e.target.value.trim())); }} rows={3} className="rounded-md bg-surface-container-low p-2 text-on-surface border border-outline-variant" />
-          {contextVisible && (
-            <div className="flex items-center justify-between gap-2 px-3 min-h-[44px] rounded-DEFAULT bg-cosmic-blue/25 border border-sapphire/50 text-on-surface">
-              <div className="flex items-center gap-gutter-xs min-w-0">
-                <Icon name="visibility" className="text-body-md text-primary shrink-0" />
-                <span className="font-mono text-mono-sm text-primary truncate">
-                  Pasted screen text
-                </span>
+        {/* Captured Screenshot & Screen Context Strip */}
+        {contextVisible && (assistPayload?.screenshotDataUrl || screenContext.trim()) && (
+          <div className="p-2.5 rounded-md bg-cosmic-blue/20 border border-sapphire/50 flex items-center gap-2.5 max-w-full">
+            {assistPayload?.screenshotDataUrl && (
+              <img
+                src={assistPayload.screenshotDataUrl}
+                alt="Captured Android screen"
+                referrerPolicy="no-referrer"
+                className="w-12 h-16 rounded-sm object-cover border border-outline-variant/60 shrink-0"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="font-mono text-mono-sm text-primary truncate">
+                {assistPayload?.screenshotDataUrl ? 'Android Screenshot Attached' : 'Screen Text Attached'}
               </div>
-              <button
-                type="button"
-                onClick={() => setContextVisible(false)}
-                aria-label="Remove screen context"
-                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-on-surface-variant cursor-pointer shrink-0"
-              >
-                <Icon name="close" className="text-body-md" />
-              </button>
+              <p className="font-body text-body-sm text-on-surface-variant truncate">
+                {assistPayload?.packageName
+                  ? `${assistPayload.packageName} · ${screenContext.slice(0, 60) || 'Visual snapshot'}`
+                  : screenContext.slice(0, 72)}
+              </p>
             </div>
-          )}
-
-          <div className="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar pb-1">
             <button
               type="button"
-              onClick={() => handleQuickAction('summarize')}
-              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+              onClick={() => {
+                setContextVisible(false);
+                setAssistPayload(null);
+              }}
+              aria-label="Remove screen context"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-on-surface-variant cursor-pointer shrink-0"
             >
-              <Icon name="summarize" className="text-body-md text-primary" />
-              <span className="font-label text-label-md">Summarize</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickAction('task')}
-              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
-            >
-              <Icon name="task_alt" className="text-body-md text-secondary" />
-              <span className="font-label text-label-md">Extract task</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickAction('reply')}
-              className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
-            >
-              <Icon name="reply" className="text-body-md text-success" />
-              <span className="font-label text-label-md">Draft reply</span>
+              <Icon name="close" className="text-body-md" />
             </button>
           </div>
+        )}
+
+        {/* Quick Android Tools & Assist Actions Row */}
+        <div className="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            type="button"
+            onClick={handleGrabScreen}
+            className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-sapphire/15 border border-sapphire/55 text-primary active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+          >
+            <Icon name="photo_camera" className="text-body-md" />
+            <span className="font-label text-label-sm">Grab screen</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleQuickAction('timer5')}
+            className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+          >
+            <Icon name="bolt" className="text-body-md text-warning" />
+            <span className="font-label text-label-sm">5m Timer</span>
+          </button>
+          {onOpenFieldTool && (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenFieldTool('bubble_level')}
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+              >
+                <Icon name="gauge" className="text-body-md text-primary" />
+                <span className="font-label text-label-sm">Bubble Level</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenFieldTool('ocr_reader')}
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+              >
+                <Icon name="scan_text" className="text-body-md text-secondary" />
+                <span className="font-label text-label-sm">OCR</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenFieldTool('qr_scanner')}
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+              >
+                <Icon name="qr_code" className="text-body-md text-electric-blue" />
+                <span className="font-label text-label-sm">QR</span>
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => handleQuickAction('summarize')}
+            className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+          >
+            <Icon name="summarize" className="text-body-md text-primary" />
+            <span className="font-label text-label-sm">Summarize</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleQuickAction('reply')}
+            className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+          >
+            <Icon name="reply" className="text-body-md text-success" />
+            <span className="font-label text-label-sm">Reply</span>
+          </button>
         </div>
 
-        <div className="p-gutter-md rounded-md bg-surface-container-lowest/80 border border-outline-variant/50 flex flex-col gap-gutter-sm">
+        {/* Optional Manual Screen Context Input */}
+        {pasteBoxOpen && (
+          <textarea
+            aria-label="Paste screen context"
+            placeholder="Paste screen text here…"
+            value={screenContext}
+            onChange={(e) => {
+              setScreenContext(e.target.value);
+              setContextVisible(Boolean(e.target.value.trim()));
+            }}
+            rows={2}
+            className="w-full rounded-md bg-surface-container-low p-2.5 text-base text-on-surface border border-outline-variant focus:outline-none focus:border-sapphire"
+          />
+        )}
+
+        {/* Compact Live Answer / Tool Output Card */}
+        <div className="p-gutter-md rounded-md bg-surface-container-lowest/80 border border-outline-variant/50 flex flex-col gap-gutter-xs">
           <div className="flex items-center justify-between gap-gutter-sm">
             <div className="flex items-center gap-gutter-xs">
               <span className={`w-2 h-2 rounded-full shrink-0 ${busy ? 'bg-warning' : 'bg-success'}`} />
               <span className="font-mono text-mono-sm text-on-surface-variant">
-                {busy ? 'Analyzing screen...' : 'Context ready'}
+                {busy ? 'Working…' : 'Ready'}
               </span>
             </div>
             <div className="flex items-center gap-1 h-4" aria-hidden="true">
@@ -246,14 +437,17 @@ export function QuickInvokeOverlay({
               ))}
             </div>
           </div>
-          <p className="font-body text-body-md text-on-surface text-pretty break-words">{preview}</p>
+          <p className="font-body text-body-md text-on-surface text-pretty whitespace-pre-wrap break-words">
+            {preview}
+          </p>
         </div>
 
+        {/* Quick Command Input Bar */}
         <div className="p-1.5 rounded-xl bg-surface-container-low/85 backdrop-blur-xl border border-outline-variant/70 flex items-end gap-1.5">
           <button
             type="button"
-            onClick={() => setContextVisible(true)}
-            aria-label="Re-attach screen context"
+            onClick={() => setPasteBoxOpen((v) => !v)}
+            aria-label="Toggle screen text box"
             className="min-w-[44px] min-h-[44px] shrink-0 rounded-full flex items-center justify-center text-on-surface-variant active:bg-surface-container cursor-pointer"
           >
             <Icon name="attach_file" className="text-title-md" />
@@ -270,7 +464,7 @@ export function QuickInvokeOverlay({
                   handleSend();
                 }
               }}
-              placeholder="Ask about this screen..."
+              placeholder="Ask, '5m timer', 'bubble level', or /py…"
               className="w-full bg-transparent border-0 p-0 font-body text-base text-on-surface placeholder:text-outline focus:outline-none focus:ring-0 resize-none max-h-24 leading-snug"
             />
           </div>
@@ -279,7 +473,7 @@ export function QuickInvokeOverlay({
             type="button"
             onClick={handleSend}
             disabled={busy}
-            aria-label={draft.trim() ? 'Send message' : 'Summarize screen'}
+            aria-label={draft.trim() ? 'Send command' : 'Grab screen'}
             className="min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-gradient-to-br from-sapphire to-amethyst text-obsidian flex items-center justify-center shadow-lg shadow-cosmic-indigo/40 active:scale-95 transition-transform disabled:opacity-50 cursor-pointer"
           >
             <Icon name={draft.trim() ? 'arrow_upward' : 'mic'} className="text-title-md" />

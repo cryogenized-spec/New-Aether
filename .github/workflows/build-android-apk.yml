@@ -1,0 +1,89 @@
+name: Build Aether Deck APK (Redmi 15 4G · arm64-v8a)
+
+on:
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: "Published Aether Deck HTTPS backend URL (e.g. https://your-app.run.app)"
+        required: false
+        default: ""
+      build_type:
+        description: "APK build variant"
+        required: false
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+  push:
+    branches:
+      - main
+
+jobs:
+  build-arm64-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Build Aether Deck web bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy dist/ into Android WebView assets
+        run: |
+          rm -rf android/app/src/main/assets/public
+          mkdir -p android/app/src/main/assets/public
+          cp -R dist/. android/app/src/main/assets/public/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Python 3.12 (for Chaquopy arm64-v8a wheel bundling)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 15 (API 35) SDK & Build Tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Compile lean arm64-v8a APK with embedded Chaquopy Python 3.12
+        working-directory: android
+        env:
+          INPUT_BACKEND_URL: ${{ inputs.backend_url || vars.AETHER_BACKEND_URL || '' }}
+          BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+        run: |
+          if [ "$BUILD_TYPE" = "release" ]; then
+            gradle assembleRelease -PAETHER_BACKEND_URL="$INPUT_BACKEND_URL" --no-daemon
+            cp app/build/outputs/apk/release/app-release-unsigned.apk ../AetherDeck-Redmi15-4G-arm64-v8a.apk 2>/dev/null || cp app/build/outputs/apk/release/*.apk ../AetherDeck-Redmi15-4G-arm64-v8a.apk
+          else
+            gradle assembleDebug -PAETHER_BACKEND_URL="$INPUT_BACKEND_URL" --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../AetherDeck-Redmi15-4G-arm64-v8a.apk
+          fi
+
+      - name: Upload downloadable Redmi 15 4G APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AetherDeck-Redmi15-4G-arm64-v8a-apk
+          path: AetherDeck-Redmi15-4G-arm64-v8a.apk
+          retention-days: 30

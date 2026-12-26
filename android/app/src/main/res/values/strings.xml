@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aether Deck</string>
+    <string name="notification_listener_label">Aether Universal Inbox</string>
+    <string name="shortcut_assist_short">Quick Ask</string>
+    <string name="shortcut_assist_long">Open Aether Baby Screen</string>
+    <string name="shortcut_level_short">Bubble Level</string>
+    <string name="shortcut_level_long">Open 2D Bubble Level</string>
+    <string name="shortcut_ocr_short">OCR Reader</string>
+    <string name="shortcut_ocr_long">Scan Text with OCR</string>
+    <string name="shortcut_qr_short">QR Scanner</string>
+    <string name="shortcut_qr_long">Scan QR or Barcode</string>
+</resources>

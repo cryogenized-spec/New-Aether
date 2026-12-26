@@ -149,13 +149,36 @@ const DEFAULT_RELAY_CONFIG: RelayConfig = {
 };
 
 export default function App() {
-  // Cold-boot only splash (< 800 ms)
-  const [showSplash, setShowSplash] = useState<boolean>(readColdBootFlag);
+  // Cold-boot only splash (< 800 ms) — skip splash when invoked as Android Assist baby screen or direct shortcut
+  const [nativeAssistMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('mode') === 'assist';
+  });
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('mode') === 'assist' || sp.get('tool')) return false;
+    }
+    return readColdBootFlag();
+  });
 
   // Main view + mutually exclusive three-edge gesture surface state machine
   const [mainView, setMainView] = useState<MainView>('chat');
-  const [activeSurface, setActiveSurface] = useState<ActiveSurface>('none');
-  const [activeFieldTool, setActiveFieldTool] = useState<FieldToolId | null>(null);
+  const [activeSurface, setActiveSurface] = useState<ActiveSurface>(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'assist') {
+      return 'quick_invoke_overlay';
+    }
+    return 'none';
+  });
+  const [activeFieldTool, setActiveFieldTool] = useState<FieldToolId | null>(() => {
+    if (typeof window !== 'undefined') {
+      const tool = new URLSearchParams(window.location.search).get('tool');
+      if (tool === 'bubble_level' || tool === 'ocr_reader' || tool === 'qr_scanner') {
+        return tool;
+      }
+    }
+    return null;
+  });
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('lockbox');
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -2088,17 +2111,28 @@ export default function App() {
       ? uiTheme.customBackdropUri
       : null;
 
+  const transparentAssistBackdrop =
+    nativeAssistMode && activeSurface === 'quick_invoke_overlay' && !activeFieldTool;
+
   return (
     /* Outer Obsidian Backdrop — centers the Android portrait app shell on wider screens */
-    <div className="h-[100dvh] w-full bg-[#04050c] overflow-hidden overscroll-none flex items-center justify-center">
+    <div
+      className={`h-[100dvh] w-full overflow-hidden overscroll-none flex items-center justify-center ${
+        transparentAssistBackdrop ? 'bg-transparent' : 'bg-[#04050c]'
+      }`}
+    >
       <div
         ref={shellRef}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className={`relative w-full max-w-[430px] h-[100dvh] mx-auto flex flex-col overflow-hidden overscroll-none shadow-2xl shadow-black/90 md:border-x md:border-outline-variant/40 ${backdropBgClass}`}
+        className={`relative w-full max-w-[430px] h-[100dvh] mx-auto flex flex-col overflow-hidden overscroll-none ${
+          transparentAssistBackdrop
+            ? 'bg-transparent'
+            : `shadow-2xl shadow-black/90 md:border-x md:border-outline-variant/40 ${backdropBgClass}`
+        }`}
       >
         {/* Optional Image Backdrop Layer bounded inside the portrait shell */}
-        {activeImageBackdrop && (
+        {!transparentAssistBackdrop && activeImageBackdrop && (
           <>
             <img
               src={activeImageBackdrop}
@@ -2119,14 +2153,20 @@ export default function App() {
         )}
 
         {/* Ambient Starfield Dust Layer */}
-        <div
-          className="pointer-events-none absolute inset-0 starfield-dust starfield-drift z-0"
-          aria-hidden="true"
-          style={{ opacity: uiTheme.starfieldOpacity / 100 }}
-        />
+        {!transparentAssistBackdrop && (
+          <div
+            className="pointer-events-none absolute inset-0 starfield-dust starfield-drift z-0"
+            aria-hidden="true"
+            style={{ opacity: uiTheme.starfieldOpacity / 100 }}
+          />
+        )}
 
         {/* Primary Workspace Canvas */}
-        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col overflow-hidden">
+        <div
+          className={`relative z-10 flex-1 min-h-0 w-full flex flex-col overflow-hidden ${
+            transparentAssistBackdrop ? 'invisible pointer-events-none' : ''
+          }`}
+        >
           {mainView === 'home' && (
             <HomePlayground
               onAttachFile={uploadArtifact}
@@ -2458,12 +2498,17 @@ export default function App() {
           onClose={closeSurface}
         />
 
-        {/* Bottom Touch-Draggable Sheet: Quick-Invoke Overlay */}
+        {/* Bottom Touch-Draggable Sheet: Quick-Invoke Overlay (Android Assist Baby Screen) */}
         <QuickInvokeOverlay
           open={activeSurface === 'quick_invoke_overlay'}
+          nativeAssistMode={nativeAssistMode}
           activeProject={activeProject}
           inference={conversationInference}
           onClose={closeSurface}
+          onOpenFieldTool={(toolId) => {
+            setActiveSurface('none');
+            openFieldTool(toolId);
+          }}
           onExpandToChat={(initialPrompt) => {
             closeSurface();
             if (initialPrompt) {

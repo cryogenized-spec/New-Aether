@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_assist"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_assist_short"
+        android:shortcutLongLabel="@string/shortcut_assist_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aetherdeck.assistant"
+            android:targetClass="com.aetherdeck.assistant.AssistActivity"
+            android:data="aether://assist" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="tool_bubble_level"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_level_short"
+        android:shortcutLongLabel="@string/shortcut_level_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aetherdeck.assistant"
+            android:targetClass="com.aetherdeck.assistant.MainActivity"
+            android:data="aether://tool/bubble_level" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="tool_ocr_reader"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ocr_short"
+        android:shortcutLongLabel="@string/shortcut_ocr_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aetherdeck.assistant"
+            android:targetClass="com.aetherdeck.assistant.MainActivity"
+            android:data="aether://tool/ocr_reader" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="tool_qr_scanner"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_qr_short"
+        android:shortcutLongLabel="@string/shortcut_qr_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aetherdeck.assistant"
+            android:targetClass="com.aetherdeck.assistant.MainActivity"
+            android:data="aether://tool/qr_scanner" />
+    </shortcut>
+</shortcuts>
