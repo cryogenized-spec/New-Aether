@@ -184,6 +184,7 @@ export default function App() {
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
@@ -902,6 +903,7 @@ export default function App() {
       streamAbortRef.current.abort();
       streamAbortRef.current = null;
       setIsStreaming(false);
+      setStreamingMessageId(null);
       showToast('Stream stopped');
     }
   }, [showToast]);
@@ -1071,6 +1073,7 @@ export default function App() {
       setIsStreaming(true);
 
       const assistantId = `a-${Date.now()}`;
+      setStreamingMessageId(assistantId);
       const startTime = formatTimeNow();
       let liveSteps: AgentExecutionStep[] = createInitialExecutionSteps(projectForRequest.name);
 
@@ -1473,8 +1476,9 @@ export default function App() {
       } finally {
         if (streamAbortRef.current === controller) {
           streamAbortRef.current = null;
+          setStreamingMessageId(null);
+          setIsStreaming(false);
         }
-        setIsStreaming(false);
       }
     },
     [
@@ -2266,6 +2270,7 @@ export default function App() {
               modelShortLabel={modelShortLabel}
               mcpLiveCount={mcpLiveCount}
               isStreaming={isStreaming}
+              streamingMessageId={streamingMessageId}
               isOffline={isOffline}
               bannerError={bannerError}
               onDismissBanner={() => setBannerError(null)}

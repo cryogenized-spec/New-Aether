@@ -14,6 +14,7 @@ import {
 import { runPython } from '../services/pythonBridge';
 import type { FieldToolId, InferenceSelection, ProjectConfig } from '../types';
 import { Icon } from './Icon';
+import { MarkdownText } from './MarkdownText';
 
 interface QuickInvokeOverlayProps {
   open: boolean;
@@ -449,9 +450,7 @@ export function QuickInvokeOverlay({
               ))}
             </div>
           </div>
-          <p className="font-body text-body-md text-on-surface text-pretty whitespace-pre-wrap break-words">
-            {preview}
-          </p>
+          <MarkdownText text={preview} streaming={busy} />
         </div>
 
         {/* Quick Command Input Bar */}
@@ -477,7 +476,7 @@ export function QuickInvokeOverlay({
                 }
               }}
               placeholder="Ask, '5m timer', 'bubble level', or /py…"
-              className="w-full bg-transparent border-0 p-0 font-body text-base text-on-surface placeholder:text-outline focus:outline-none focus:ring-0 resize-none max-h-24 leading-snug"
+              className="w-full bg-transparent border-0 p-0 font-body aether-chat-text text-on-surface placeholder:text-outline focus:outline-none focus:ring-0 resize-none max-h-24 leading-snug"
             />
           </div>
 

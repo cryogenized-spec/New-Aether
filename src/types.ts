@@ -20,6 +20,7 @@ export type SettingsTab =
   | 'android'
   | 'python'
   | 'appearance'
+  | 'accessibility'
   | 'library'
   | 'scheduler';
 

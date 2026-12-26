@@ -95,6 +95,7 @@ interface RightSettingsDrawerProps {
 const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'lockbox', label: 'Lockbox', icon: 'key' },
   { id: 'assistant', label: 'Assistant', icon: 'chat' },
+  { id: 'accessibility', label: 'Accessibility', icon: 'accessibility_new' },
   { id: 'connectors', label: 'MCP', icon: 'hub' },
   { id: 'tools', label: 'Tools', icon: 'wrench' },
   { id: 'memory', label: 'Memory', icon: 'database' },
@@ -1724,15 +1725,29 @@ export function RightSettingsDrawer({
                 </label>
               </section>
 
+              <section className="p-gutter-md flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={onReplayBoot}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-md rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 font-label text-label-md text-on-surface active:scale-[0.99] transition-transform cursor-pointer"
+                >
+                  <Icon name="play_circle" className="text-body-lg text-secondary" />
+                  <span>Replay Cold-Boot Splash</span>
+                </button>
+              </section>
+            </div>
+          )}
+
+          {activeTab === 'accessibility' && (
               <section className="p-gutter-md rounded-md bg-surface/75 border border-outline-variant/60 flex flex-col gap-gutter-md">
                 <h3 className="font-title text-title-md text-on-surface">
-                  Readability &amp; Motion
+                  Text size &amp; readability
                 </h3>
 
                 <label className="flex flex-col gap-gutter-xs">
                   <div className="flex justify-between">
                     <span className="font-label text-label-md text-on-surface">
-                      Chat text size
+                      Chat &amp; composer text size
                     </span>
                     <span className="font-mono text-mono-sm text-electric-blue tabular-nums">
                       {uiTheme.textScale} px
@@ -1740,8 +1755,8 @@ export function RightSettingsDrawer({
                   </div>
                   <input
                     type="range"
-                    min={13}
-                    max={19}
+                    min={11}
+                    max={24}
                     value={uiTheme.textScale}
                     onChange={(e) => onUpdateTheme({ textScale: Number(e.target.value) })}
                     className="w-full h-11 accent-sapphire cursor-pointer"
@@ -1751,7 +1766,7 @@ export function RightSettingsDrawer({
                 <label className="flex flex-col gap-gutter-xs">
                   <div className="flex justify-between">
                     <span className="font-label text-label-md text-on-surface">
-                      Monospace scale
+                      Code text size
                     </span>
                     <span className="font-mono text-mono-sm text-electric-blue tabular-nums">
                       {uiTheme.codeScale}%
@@ -1767,6 +1782,11 @@ export function RightSettingsDrawer({
                   />
                 </label>
 
+                <div className="rounded-md p-3 bg-surface-container-lowest border border-outline-variant/60 aether-chat-text">
+                  <strong>Text preview</strong><p>Adjust this size until it feels comfortable.</p>
+                  <code className="aether-code-text">Example code · 123</code>
+                </div>
+                <button type="button" className="min-h-[44px] rounded-md border border-outline-variant text-primary" onClick={() => onUpdateTheme({textScale:15, codeScale:100})}>Reset text sizes</button>
                 <div className="flex items-center justify-between gap-gutter-sm">
                   <div className="min-w-0">
                     <div className="font-label text-label-lg text-on-surface">
@@ -1797,16 +1817,8 @@ export function RightSettingsDrawer({
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onReplayBoot}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-md rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60 font-label text-label-md text-on-surface active:scale-[0.99] transition-transform cursor-pointer"
-                >
-                  <Icon name="play_circle" className="text-body-lg text-secondary" />
-                  <span>Replay Cold-Boot Splash</span>
-                </button>
+
               </section>
-            </div>
           )}
 
           {/* 6. ARTIFACTS LIBRARY (strictly 2 compact columns: grid-cols-2 gap-3) */}

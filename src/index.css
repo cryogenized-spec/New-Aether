@@ -345,3 +345,38 @@ body,
     animation: none !important;
   }
 }
+
+/* Completed chat Markdown: scoped to messages, not the editor or app chrome. */
+.aether-plain-message, .aether-markdown {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.aether-plain-message { white-space: pre-wrap; }
+.aether-markdown > * + * { margin-block-start: .65em; }
+.aether-markdown p { white-space: pre-wrap; }
+.aether-markdown h1, .aether-markdown h2, .aether-markdown h3,
+.aether-markdown h4, .aether-markdown h5, .aether-markdown h6 {
+  font-weight: 650; line-height: 1.25; margin-block: .8em .3em;
+}
+.aether-markdown h1 { font-size: 1.35em; }
+.aether-markdown h2 { font-size: 1.22em; }
+.aether-markdown h3 { font-size: 1.12em; }
+.aether-markdown strong { font-weight: 700; color: var(--color-primary); }
+.aether-markdown em { font-style: italic; }
+.aether-markdown ul, .aether-markdown ol { padding-inline-start: 1.5em; }
+.aether-markdown ul { list-style: disc; }
+.aether-markdown ol { list-style: decimal; }
+.aether-markdown li + li { margin-top: .22em; }
+.aether-markdown li > p + p { margin-top: .4em; }
+.aether-markdown blockquote { border-inline-start: 3px solid var(--color-sapphire); padding-inline-start: .8em; color: var(--color-on-surface-variant); }
+.aether-markdown a { color: var(--color-primary); text-decoration: underline; }
+.aether-markdown code { font-family: var(--font-mono); font-size: calc(12.5px * var(--aether-mono-scale)); background: var(--color-surface-container-lowest); border-radius: 4px; padding: .1em .3em; }
+.aether-markdown pre { background: var(--color-surface-container-lowest); border: 1px solid var(--color-outline-variant); border-radius: 8px; padding: .75em; overflow-x: auto; white-space: pre; }
+.aether-markdown pre code { padding: 0; white-space: pre; background: transparent; overflow-wrap: normal; }
+.aether-markdown hr { border: 0; border-top: 1px solid var(--color-outline-variant); }
+.aether-md-table { max-width: 100%; overflow-x: auto; }
+.aether-md-table table { border-collapse: collapse; min-width: max-content; }
+.aether-md-table th, .aether-md-table td { border: 1px solid var(--color-outline-variant); padding: .4em .65em; }
+.aether-md-table th { background: var(--color-surface-container-low); font-weight: 650; }
+.aether-markdown input[type=checkbox] { accent-color: var(--color-sapphire); margin-inline-end: .35em; }

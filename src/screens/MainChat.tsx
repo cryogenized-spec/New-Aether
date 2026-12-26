@@ -23,6 +23,7 @@ interface MainChatProps {
   modelShortLabel: string;
   mcpLiveCount: number;
   isStreaming: boolean;
+  streamingMessageId: string | null;
   isOffline: boolean;
   bannerError: InlineBannerState | null;
   onDismissBanner: () => void;
@@ -320,7 +321,7 @@ function AssistantMessageBlock({
           )}
         </div>
       ) : (
-        message.content && <MarkdownText text={message.content} />
+        message.content && <MarkdownText text={message.content} streaming={isActiveStreaming} />
       )}
 
       {/* Elevated Shizuku / ADB Confirmation Card */}
@@ -397,6 +398,7 @@ export function MainChat({
   modelShortLabel,
   mcpLiveCount,
   isStreaming,
+  streamingMessageId,
   isOffline,
   bannerError,
   onDismissBanner,
@@ -554,7 +556,7 @@ export function MainChat({
             ))}
           </div>}
 
-          {thread.messages.map((msg, idx, list) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
+          {thread.messages.map((msg) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
             {msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end max-w-full">
                 <div className="max-w-[88%] min-w-0 rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/45 via-surface/85 to-cosmic-indigo/45 border border-sapphire/50 backdrop-blur-md overflow-x-auto">
@@ -565,7 +567,7 @@ export function MainChat({
               <AssistantMessageBlock
                 key={msg.id}
                 message={msg}
-                isActiveStreaming={isStreaming && idx === list.length - 1}
+                isActiveStreaming={streamingMessageId === msg.id}
                 onResolveConfirmation={onResolveConfirmation}
                 onDiagnosticAction={onDiagnosticAction}
                 onUndoMemoryWrite={onUndoMemoryWrite}

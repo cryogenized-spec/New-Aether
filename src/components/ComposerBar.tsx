@@ -351,7 +351,7 @@ export function ComposerBar({
                 onKeyDown={handleKeyDown}
                 placeholder={transcribing ? 'Transcribing audio...' : placeholder}
                 disabled={transcribing}
-                className="w-full bg-transparent border-0 p-0 font-body text-base text-on-surface placeholder:text-outline focus:outline-none focus:ring-0 resize-none max-h-28 leading-snug disabled:opacity-60"
+                className="w-full bg-transparent border-0 p-0 font-body aether-chat-text text-on-surface placeholder:text-outline focus:outline-none focus:ring-0 resize-none max-h-28 leading-snug disabled:opacity-60"
               />
             </div>
           ) : (
