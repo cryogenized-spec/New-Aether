@@ -177,6 +177,7 @@ export interface ChatThread {
 export interface ProjectConfig {
   motherAgentId?: string;
   motherRevision?: number;
+  motherBaseline?: string;
   motherExecution?: "standalone" | "mother_base" | "auto";
   motherTier?: "auto" | "local" | "cloud" | "reasoning" | "byok";
   id: string;
