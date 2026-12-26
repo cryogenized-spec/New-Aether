@@ -852,7 +852,7 @@ export default function App() {
   const conversationInference=activeProject.inferenceOverride??activeInference;
   const modelShortLabel = useMemo(() => {
     const list = VENDOR_MODELS[conversationInference.provider];
-    return list.find((m) => m.id === conversationInference.model)?.shortLabel ?? '4H';
+    return list.find((m) => m.id === conversationInference.model)?.shortLabel ?? conversationInference.model.split('/').pop() ?? 'Model';
   }, [conversationInference]);
 
   const mcpLiveCount = useMemo(
@@ -988,7 +988,7 @@ export default function App() {
               label: pyResult.exitCode === 0 ? 'Python executed' : 'Python unavailable',
               icon: 'terminal',
               accent: 'primary',
-              detail: `CPython 3.12.4 (${pyResult.backend}) · ${pyResult.loadedPackages.join(', ')} · ${pyResult.durationMs} ms`,
+              detail: `Desktop sandbox · ${pyResult.durationMs} ms`,
               defaultOpen: true,
             },
           ],
@@ -996,11 +996,11 @@ export default function App() {
             filename: 'inline_snippet.py',
             statusText: `exit ${pyResult.exitCode} · ${pyResult.durationMs}ms`,
             code: snippet,
-            stdout: pyResult.stdout,
+            stdout: [pyResult.stdout, pyResult.stderr].filter(Boolean).join('\n'),
           },
           content: pyResult.generatedArtifact
             ? `Executed in isolated Python 3.12 sandbox and saved **${pyResult.generatedArtifact.filename}** to Artifacts Library.`
-            : 'Python runtime unavailable.',
+            : pyResult.exitCode === 0 ? 'Python execution completed.' : 'Python execution failed. See the output for details.',
         };
 
         setThreads((prev) =>
@@ -2491,6 +2491,7 @@ export default function App() {
 
         {/* Bottom Touch-Draggable Sheet: Quick Inference */}
         <QuickInferenceSheet
+          providers={providers}
           open={activeSurface === 'quick_inference'}
           active={conversationInference}
           defaultSelection={defaultInference}

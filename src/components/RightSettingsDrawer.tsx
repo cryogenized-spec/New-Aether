@@ -24,13 +24,7 @@ import {
   type TelemetrySettings,
   type TelemetrySourceId,
 } from '../services/memory/telemetryStore';
-import {
-  PRELOADED_PYTHON_PACKAGES,
-  getPythonBackend,
-  runPython,
-  setPythonBackend,
-  type PythonBackendKind,
-} from '../services/pythonBridge';
+import { runPython } from '../services/pythonBridge';
 import type {
   AndroidPermissionState,
   ArtifactCategory,
@@ -264,8 +258,7 @@ export function RightSettingsDrawer({
   const [pyCode, setPyCode] = useState(
     'import matplotlib.pyplot as plt\nprint("Wakelock median: 14.2 mAh")'
   );
-  const [pyOutput, setPyOutput] = useState('Python runtime not installed');
-  const [pyBackend, setPyBackend] = useState<PythonBackendKind>(() => getPythonBackend());
+  const [pyOutput, setPyOutput] = useState('Execute a test to verify desktop sandbox availability.');
 
   const [artFilter, setArtFilter] = useState<ArtifactCategory>('all');
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactItem | null>(null);
@@ -346,6 +339,19 @@ export function RightSettingsDrawer({
     }
   };
 
+  const refreshModels = async (provider: ProviderConfig) => {
+    setPingingId(provider.id);
+    try {
+      const res = await apiFetch('/api/models/' + provider.id);
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data.models)) throw new Error(data.error || 'Model discovery failed');
+      const models = data.models.filter((id: unknown): id is string => typeof id === 'string');
+      onUpdateProvider(provider.id, {models:[...new Set([...provider.models, ...models])]});
+      onToast(`${models.length} provider-listed models; listing does not verify pricing.`);
+    } catch (e) { onToast(e instanceof Error ? e.message : 'Model discovery failed'); }
+    finally { setPingingId(null); }
+  };
+
   const handlePing = async (provider: ProviderConfig) => {
     setPingingId(provider.id);
     try {
@@ -373,7 +379,7 @@ export function RightSettingsDrawer({
 
   const handleRunPythonTest = async () => {
     const res = await runPython(pyCode);
-    setPyOutput(`${res.stdout}\n[exit ${res.exitCode} · ${res.durationMs}ms · ${res.backend}]`);
+    setPyOutput(`${res.stdout}\n${res.stderr}\n[exit ${res.exitCode} · ${res.durationMs}ms · ${res.backend}]`);
     if (res.generatedArtifact) {
       onAddArtifact({
         id: `art-${Date.now()}`,
@@ -597,6 +603,10 @@ export function RightSettingsDrawer({
                             </select>
                           </label>
 
+                          {(provider.id === 'nvidia' || provider.id === 'groq') && <>
+                            <button type="button" disabled={pingingId === provider.id} onClick={() => void refreshModels(provider)} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label">Refresh provider model list</button>
+                            <p className="text-body-sm text-outline text-center">Catalogue discovery does not confirm zero pricing. Select only models covered by your account.</p>
+                          </>}
                           <div className="flex items-center justify-between gap-gutter-sm pt-1">
                             <button
                               type="button"
@@ -1530,52 +1540,14 @@ export function RightSettingsDrawer({
                         Python runtime
                       </h3>
                       <p className="font-mono text-mono-sm text-outline truncate">
-                        runPython(code) · runtime required
+                        HP OMEN · isolated process
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono text-mono-sm text-warning shrink-0">Not installed</span>
+                  <span className="font-mono text-mono-sm text-on-surface-variant shrink-0">Remote</span>
                 </header>
 
-                <div className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-sm text-outline">Runtime target</span>
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60">
-                    {(
-                      [
-                        { id: 'sandbox-bridge', label: 'Sandbox' },
-                        { id: 'pyodide', label: 'Pyodide' },
-                        { id: 'chaquopy', label: 'Chaquopy' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setPythonBackend(opt.id);
-                          setPyBackend(opt.id);
-                          onToast(`Python bridge set to ${opt.label}`);
-                        }}
-                        className={`min-h-[44px] rounded-sm font-label text-label-sm transition-colors cursor-pointer ${
-                          pyBackend === opt.id
-                            ? 'font-semibold bg-gradient-to-r from-sapphire to-amethyst text-obsidian'
-                            : 'text-on-surface-variant'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-gutter-sm rounded-DEFAULT bg-surface-container-lowest/80 border border-outline-variant/40">
-                  <span className="font-label text-label-sm text-outline block mb-1">
-                    Planned packages (not installed)
-                  </span>
-                  <p className="font-mono text-mono-sm text-primary break-words">
-                    {PRELOADED_PYTHON_PACKAGES.join(' · ')}
-                  </p>
-                </div>
-
+                <p className="text-body-sm text-on-surface-variant">Runs only on the authenticated desktop sandbox, with no network or device data access. Temporary files and execution resources are bounded. No native Python execution fallback.</p>
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-sm text-on-surface-variant">
                     Quick runPython(code) test

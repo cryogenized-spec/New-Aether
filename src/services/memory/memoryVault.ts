@@ -14,7 +14,7 @@ export const DEFAULT_MEMORY_PREFS: MemoryPreferences = {
   enabled: true,
   includeGlobal: true,
   autoWrite: true,
-  semanticEmbeddings: true,
+  semanticEmbeddings: false,
   maxNotes: 80,
 };
 

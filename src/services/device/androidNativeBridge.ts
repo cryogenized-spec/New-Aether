@@ -20,15 +20,9 @@ export interface NativeAndroidBridge {
   expandToFullApp?: (prompt: string) => void;
 }
 
-export interface NativePythonBridge {
-  run?: (code: string) => string;
-  getPackages?: () => string;
-}
-
 declare global {
   interface Window {
     AetherNative?: NativeAndroidBridge;
-    AetherAndroidPython?: NativePythonBridge;
     __AETHER_BACKEND_URL__?: string;
     __AETHER_ASSIST_CONTEXT__?: AssistScreenPayload;
   }

@@ -41,6 +41,7 @@ export const VENDOR_MODELS: Record<
     },
   ],
   groq: [
+    { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', badge: 'Previously benchmarked', shortLabel: 'OSS120' },
     {
       id: 'llama-3.3-70b-versatile',
       label: 'llama-3.3-70b-versatile',
@@ -61,20 +62,7 @@ export const VENDOR_MODELS: Record<
     { id: 'nvidia/nemotron-3-nano-30b-a3b', label: 'Nemotron 3 Nano', badge: 'NIM · Text', shortLabel: 'Nano' },
     { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano Omni', badge: 'NIM · Multimodal', shortLabel: 'Omni' },
   ],
-  custom: [
-    {
-      id: 'local-qwen-2.5-coder',
-      label: 'local-qwen-2.5-coder',
-      badge: 'Availability unverified',
-      shortLabel: 'Q2.5',
-    },
-    {
-      id: 'vllm-mistral-small',
-      label: 'vllm-mistral-small',
-      badge: 'Availability unverified',
-      shortLabel: 'MS',
-    },
-  ],
+  custom: [{ id: 'heretic', label: 'Heretic 4B (local)', badge: 'HP OMEN · on demand', shortLabel: '4B' }],
 };
 
 export const INITIAL_PROJECTS: ProjectConfig[] = [
@@ -190,8 +178,8 @@ export const INITIAL_PROVIDERS: ProviderConfig[] = [
   {
     id: 'groq',
     name: 'Groq',
-    defaultModel: 'llama-3.3-70b-versatile',
-    models: ['llama-3.3-70b-versatile', 'deepseek-r1-distill-70b'],
+    defaultModel: VENDOR_MODELS.groq[0].id,
+    models: VENDOR_MODELS.groq.map(m => m.id),
     status: 'unconfigured',
     serverEnvVar: 'GROQ_API_KEY',
   },
@@ -201,10 +189,10 @@ export const INITIAL_PROVIDERS: ProviderConfig[] = [
   {
     id: 'custom',
     name: 'Custom OpenAI-Compatible',
-    defaultModel: 'local-qwen-2.5-coder',
-    models: ['local-qwen-2.5-coder', 'vllm-mistral-small'],
+    defaultModel: 'heretic',
+    models: ['heretic'],
     status: 'warning',
-    endpoint: 'https://api.example.com/v1',
+    endpoint: 'http://127.0.0.1:8080/v1',
     serverEnvVar: 'CUSTOM_LLM_API_KEY',
   },
 ];

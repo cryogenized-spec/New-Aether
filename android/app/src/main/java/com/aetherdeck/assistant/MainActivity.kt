@@ -18,9 +18,13 @@ import android.widget.FrameLayout
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
 
+    private var pendingPermission: ((Boolean) -> Unit)? = null
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Permissions are checked live by WebView & sensors */ }
+    ) { results ->
+        pendingPermission?.invoke(results.values.isNotEmpty() && results.values.all { it })
+        pendingPermission = null
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,7 +38,16 @@ class MainActivity : AppCompatActivity() {
             context = this,
             webView = webView,
             transparent = false,
-            nativeBridge = bridge
+            nativeBridge = bridge,
+            requestPermissions = { perms, result -> runOnUiThread {
+                if (pendingPermission != null) result(false)
+                else {
+                    pendingPermission = result
+                    permissionLauncher.launch(perms.filter {
+                        ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+                    }.toTypedArray())
+                }
+            } }
         )
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val container = FrameLayout(this)
@@ -49,7 +62,6 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(container)
         AssistContextStore.registerWebView(webView)
 
-        requestCorePermissions()
         loadFromIntent(intent)
     }
 

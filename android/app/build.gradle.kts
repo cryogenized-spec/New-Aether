@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.chaquo.python")
 }
 
 val backendUrlProp: String = (project.findProperty("AETHER_BACKEND_URL") as String?)
@@ -17,8 +16,8 @@ android {
         applicationId = "com.aetherdeck.assistant"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1-redmi15-arm64"
+        versionCode = 3
+        versionName = "1.0.2-redmi15-arm64"
 
         // Lean single-architecture bundle strictly for Xiaomi Redmi 15 4G (Snapdragon 685, 64-bit arm64-v8a)
         ndk {
@@ -62,19 +61,6 @@ android {
                 "/META-INF/{AL2.0,LGPL2.1}",
                 "META-INF/DEPENDENCIES"
             )
-        }
-    }
-}
-
-chaquopy {
-    defaultConfig {
-        version = "3.12"
-        pip {
-            // Lean on-device utility & document stack compiled strictly for arm64-v8a
-            install("pillow")
-            install("fpdf2")
-            install("openpyxl")
-            install("qrcode")
         }
     }
 }

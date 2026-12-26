@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { runDesktopPython } from '../src/services/server/pythonSandbox.ts';
+const ok = await runDesktopPython('print(6 * 7)');
+assert.equal(ok.exitCode, 0, ok.stderr); assert.equal(ok.stdout.trim(), '42');
+const isolated = await runDesktopPython('import os, socket\nassert not os.path.exists("/home/gareth")\nassert "NVIDIA_API_KEY" not in os.environ\ns=socket.socket(); s.settimeout(.2)\nassert s.connect_ex(("127.0.0.1", 8768)) != 0\nprint("isolated")');
+assert.equal(isolated.exitCode, 0, isolated.stderr);
+assert.equal(isolated.stdout.trim(), 'isolated');
+const timeout = await runDesktopPython('while True: pass');
+assert.notEqual(timeout.exitCode,0); assert.ok(timeout.durationMs < 10000);
+const output = await runDesktopPython('print("x" * 100000)');
+assert.notEqual(output.exitCode,0); assert.ok(output.stdout.length <= 32000);
+console.log('PASS: arithmetic, host filesystem/environment separation, network isolation, time and output limits');

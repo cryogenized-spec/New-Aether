@@ -1,5 +1,9 @@
 package com.aetherdeck.assistant
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -24,7 +28,8 @@ object AetherWebViewFactory {
         context: Context,
         webView: WebView,
         transparent: Boolean,
-        nativeBridge: AetherNativeBridge
+        nativeBridge: AetherNativeBridge,
+        requestPermissions: ((Array<String>, (Boolean) -> Unit) -> Unit)? = null
     ) {
         // Vite emits root-relative /assets, /icons and /src/assets URLs.
         // Serve the packaged public directory as the origin root, just as the web build expects.
@@ -47,7 +52,9 @@ object AetherWebViewFactory {
             databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
-            allowContentAccess = true
+            allowContentAccess = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
             allowFileAccessFromFileURLs = false
             allowUniversalAccessFromFileURLs = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -55,19 +62,44 @@ object AetherWebViewFactory {
         }
 
         webView.addJavascriptInterface(nativeBridge, "AetherNative")
-        webView.addJavascriptInterface(AetherPythonJsBridge(), "AetherAndroidPython")
         webView.addJavascriptInterface(AetherInboxJsBridge(), "AetherAndroidInbox")
 
+        fun trusted(uri: Uri): Boolean = uri.scheme == "https" && uri.host == ASSET_HOST &&
+            (uri.port == -1 || uri.port == 443) && uri.userInfo == null
+        fun permission(perms: Array<String>, result: (Boolean) -> Unit) {
+            if (perms.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
+                result(true)
+            } else if (requestPermissions != null) {
+                requestPermissions.invoke(perms, result)
+            } else result(false)
+        }
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.isForMainFrame && trusted(request.url) && request.url.path == "/index.html") return false
+                if (request.isForMainFrame && request.hasGesture() && request.url.scheme in setOf("https", "http")) {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {}
+                }
+                return true
+            }
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest
             ): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
+                if (request.isForMainFrame && !trusted(request.url)) return WebResourceResponse(null, null, null)
+                val response = assetLoader.shouldInterceptRequest(request.url)
+                if (trusted(request.url) && request.url.path == "/index.html" && response != null) {
+                    response.responseHeaders = (response.responseHeaders ?: emptyMap()) + mapOf(
+                        "Content-Security-Policy" to "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:; connect-src 'self' https: wss:; img-src 'self' data: blob: https:"
+                    )
+                }
+                return response
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
+                if (url == null || !trusted(Uri.parse(url))) return
                 val backend = BuildConfig.AETHER_BACKEND_URL
                 if (backend.isNotBlank()) {
                     val script = "window.__AETHER_BACKEND_URL__ = ${JSONObject.quote(backend)};"
@@ -85,11 +117,14 @@ object AetherWebViewFactory {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                val originHost = request.origin?.host
-                if (originHost == ASSET_HOST) {
-                    request.grant(request.resources)
-                } else {
-                    request.deny()
+                if (!trusted(request.origin) || request.resources.any {
+                    it != PermissionRequest.RESOURCE_VIDEO_CAPTURE && it != PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                }) { request.deny(); return }
+                val perms = request.resources.map {
+                    if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA else Manifest.permission.RECORD_AUDIO
+                }.distinct().toTypedArray()
+                permission(perms) { allowed ->
+                    if (allowed) request.grant(request.resources) else request.deny()
                 }
             }
 
@@ -97,8 +132,10 @@ object AetherWebViewFactory {
                 origin: String?,
                 callback: GeolocationPermissions.Callback
             ) {
-                val host = origin?.let { Uri.parse(it).host }
-                callback.invoke(origin, host == ASSET_HOST, false)
+                if (origin == null || !trusted(Uri.parse(origin))) { callback.invoke(origin, false, false); return }
+                permission(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) { allowed ->
+                    callback.invoke(origin, allowed, false)
+                }
             }
         }
     }

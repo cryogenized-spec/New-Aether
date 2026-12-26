@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { runDesktopPython } from './src/services/server/pythonSandbox';
 import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
@@ -47,6 +48,7 @@ app.use('/api', (req, res, next) => {
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   const code = process.env.AETHER_ACCESS_TOKEN;
+  if (!code) { res.status(503).json({error:'Server access code not configured.'}); return; }
   if (code) {
     const expected = Buffer.from('Bearer ' + code);
     const actual = Buffer.from(req.get('Authorization') || '');
@@ -57,16 +59,33 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-app.get('/api/health', (_req: Request, res: Response) => {
+app.post('/api/python/run', async (req: Request, res: Response) => {
+  if (!process.env.AETHER_ACCESS_TOKEN || process.env.AETHER_ENABLE_PYTHON_SANDBOX !== '1') {
+    res.status(503).json({ error: 'Desktop Python sandbox is not enabled.' }); return;
+  }
+  if (typeof req.body?.code !== 'string') { res.status(400).json({ error: 'Python code required.' }); return; }
+  const controller = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+  const result = await runDesktopPython(req.body.code, controller.signal);
+  if (!res.destroyed) res.json(result);
+});
+
+async function localModelReady(): Promise<boolean> {
+  if (process.env.AETHER_LOCAL_LLAMA !== '1') return false;
+  try { return (await fetch('http://127.0.0.1:8080/health', {signal: AbortSignal.timeout(1500), redirect:'error'})).ok; }
+  catch { return false; }
+}
+app.get('/api/health', async (_req: Request, res: Response) => {
   res.json({
     ok: true,
+    python: { enabled: Boolean(process.env.AETHER_ACCESS_TOKEN && process.env.AETHER_ENABLE_PYTHON_SANDBOX === '1') },
     providers: {
       google: hasKey('GEMINI_API_KEY'),
       openai: hasKey('OPENAI_API_KEY'),
       anthropic: hasKey('ANTHROPIC_API_KEY'),
       groq: hasKey('GROQ_API_KEY'),
       nvidia: hasKey('NVIDIA_API_KEY'),
-      custom: hasKey('CUSTOM_LLM_API_KEY'),
+      custom: await localModelReady() || hasKey('CUSTOM_LLM_API_KEY'),
     },
     stt: {
       cloudflare: hasKey('CLOUDFLARE_ACCOUNT_ID') && hasKey('CLOUDFLARE_API_TOKEN'),
@@ -206,11 +225,29 @@ app.post('/api/stt', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/ping', (req: Request, res: Response) => {
+// Read-only model discovery with fixed provider URLs; never infer or send user text.
+app.get('/api/models/:provider', async (req: Request, res: Response) => {
+  const targets: Record<string, {url: string; key: string}> = {
+    nvidia: {url:'https://integrate.api.nvidia.com/v1/models', key:'NVIDIA_API_KEY'},
+    groq: {url:'https://api.groq.com/openai/v1/models', key:'GROQ_API_KEY'},
+  };
+  const target = targets[req.params.provider];
+  if (!target || !hasKey(target.key)) { res.status(503).json({error:'Model discovery is not configured for this provider.'}); return; }
+  try {
+    const upstream = await fetch(target.url, {headers:{Authorization:'Bearer '+process.env[target.key]}, redirect:'error', signal:AbortSignal.timeout(10000)});
+    if (!upstream.ok) {res.status(502).json({error:`Model discovery HTTP ${upstream.status}`}); return;}
+    const data = await upstream.json();
+    const models: string[] = (Array.isArray(data.data) ? data.data : []).map((v: {id?: unknown}) => v.id)
+      .filter((v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9._:/-]{1,180}$/.test(v));
+    res.json({models:[...new Set(models)].sort(), pricingVerified:false});
+  } catch { res.status(502).json({error:'Model discovery unavailable.'}); }
+});
+
+app.post('/api/ping', async (req: Request, res: Response) => {
   const provider = req.body?.provider as ProviderId;
   const keys: Record<ProviderId, string> = { google:'GEMINI_API_KEY', openai:'OPENAI_API_KEY', anthropic:'ANTHROPIC_API_KEY', groq:'GROQ_API_KEY', nvidia:'NVIDIA_API_KEY', custom:'CUSTOM_LLM_API_KEY' };
   if (!VALID_PROVIDERS.has(provider)) { res.status(400).json({error:'Unknown provider'}); return; }
-  const configured=hasKey(keys[provider]);
+  const configured=provider === 'custom' && req.body?.model === 'heretic' ? await localModelReady() : hasKey(keys[provider]);
   res.status(configured?200:503).json({ok:configured,configured,provider,error:configured?undefined:'Provider key not configured'});
 });
 

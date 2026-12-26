@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { VENDOR_MODELS } from '../data/seedData';
-import type { EffortLevel, InferenceSelection, VendorId } from '../types';
+import type { EffortLevel, InferenceSelection, VendorId, ProviderConfig } from '../types';
 import { Icon } from './Icon';
 import { ToggleSwitch } from './ToggleSwitch';
 
 interface QuickInferenceSheetProps {
   open: boolean;
+  providers: ProviderConfig[];
   active: InferenceSelection;
   defaultSelection: InferenceSelection;
   rememberLastUsed: boolean;
@@ -28,6 +29,7 @@ const EFFORTS: EffortLevel[] = ['Off', 'Low', 'Med', 'High', 'Auto'];
 
 export function QuickInferenceSheet({
   open,
+  providers,
   active,
   defaultSelection,
   rememberLastUsed,
@@ -41,7 +43,13 @@ export function QuickInferenceSheet({
 
   if (!open) return null;
 
-  const models = VENDOR_MODELS[active.provider];
+  const modelCatalog = (provider: VendorId) => {
+    const known = VENDOR_MODELS[provider];
+    const ids = providers.find(p => p.id === provider)?.models ?? known.map(m => m.id);
+    return [...new Set([...ids, ...(provider === active.provider ? [active.model] : [])])].map(id =>
+      known.find(m => m.id === id) ?? {id, label:id, shortLabel:id.split('/').pop() || id, badge:'Pricing unverified'});
+  };
+  const models = modelCatalog(active.provider);
   const currentModelMeta = models.find((m) => m.id === active.model) ?? models[0];
   const isDefault =
     active.provider === defaultSelection.provider &&
@@ -136,7 +144,7 @@ export function QuickInferenceSheet({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => {
-                    const firstModel = VENDOR_MODELS[vendor.id][0].id;
+                    const firstModel = modelCatalog(vendor.id)[0].id;
                     onChangeActive({ ...active, provider: vendor.id, model: firstModel });
                   }}
                   className={`shrink-0 min-h-[44px] px-4 rounded-full font-label text-label-md transition-colors cursor-pointer whitespace-nowrap ${
@@ -199,7 +207,7 @@ export function QuickInferenceSheet({
             aria-label="Reasoning effort"
             className="grid grid-cols-5 gap-1 p-1 rounded-DEFAULT bg-surface-container-lowest/90 border border-outline-variant/60"
           >
-            {EFFORTS.map((effort) => {
+            {(active.provider === 'groq' && active.model === 'openai/gpt-oss-120b' ? EFFORTS.filter(e => e !== 'Off') : EFFORTS).map((effort) => {
               const selected = active.reasoningEffort === effort;
               return (
                 <button

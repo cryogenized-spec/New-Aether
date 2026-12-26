@@ -476,8 +476,9 @@ function createOpenAiCompatibleAdapter(
     id: providerId,
     async *stream(req, signal, env = process.env) {
       const start = Date.now();
+      const localHeretic = providerId === 'custom' && req.model === 'heretic' && env.AETHER_LOCAL_LLAMA === '1';
       const apiKey = env[envKeyName];
-      if (!isValidSecret(apiKey)) {
+      if (!localHeretic && !isValidSecret(apiKey)) {
         yield {
           type: 'error',
           code: 'missing_key',
@@ -489,10 +490,10 @@ function createOpenAiCompatibleAdapter(
 
       const rawBase =
         providerId === 'custom'
-          ? env.CUSTOM_LLM_BASE_URL || ""
+          ? localHeretic ? 'http://127.0.0.1:8080/v1' : env.CUSTOM_LLM_BASE_URL || ""
           : defaultUrl;
 
-      if (providerId === 'custom' && !isSafeExternalUrl(rawBase)) {
+      if (providerId === 'custom' && !localHeretic && !isSafeExternalUrl(rawBase)) {
         yield {
           type: 'error',
           code: 'invalid_url',
@@ -515,23 +516,32 @@ function createOpenAiCompatibleAdapter(
       ];
 
       try {
+        let model = req.model;
+        if (localHeretic) {
+          const discovery = await fetch('http://127.0.0.1:8080/v1/models', { signal: AbortSignal.timeout(3000), redirect: 'error' });
+          if (!discovery.ok) throw new Error('Heretic is not ready; start deck-llama.service on the HP OMEN.');
+          const data = await discovery.json();
+          if (typeof data.data?.[0]?.id !== 'string') throw new Error('No local model returned.');
+          model = data.data[0].id;
+        }
         const response = await fetch(endpoint, {
           redirect: "error",
           method: 'POST',
           signal,
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
+            ...(!localHeretic ? { Authorization: `Bearer ${apiKey}` } : {}),
           },
           body: JSON.stringify({
-            model: req.model,
+            model,
             messages,
             stream: true,
+            ...(providerId === 'groq' && req.model === 'openai/gpt-oss-120b' && req.reasoningEffort !== 'Auto' ?
+              { reasoning_effort: req.reasoningEffort === 'High' ? 'high' : req.reasoningEffort === 'Med' ? 'medium' : 'low' } : {}),
           }),
         });
 
         if (!response.ok || !response.body) {
-          const errText = await response.text().catch(() => '');
           yield {
             type: 'error',
             code: response.status === 429 ? 'quota_429' : response.status === 401 ? 'missing_key' : 'upstream',
@@ -540,7 +550,7 @@ function createOpenAiCompatibleAdapter(
             message:
               response.status === 429
                 ? `${providerId} rate limit / quota exceeded (429).`
-                : errText || `${providerId} endpoint error (${response.status}).`,
+                : `${providerId} endpoint error (${response.status}).`,
           };
           return;
         }

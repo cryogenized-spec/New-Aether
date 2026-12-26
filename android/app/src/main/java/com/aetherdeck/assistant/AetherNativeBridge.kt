@@ -6,9 +6,6 @@ import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.webkit.JavascriptInterface
-import com.chaquo.python.Python
-import org.json.JSONArray
-import org.json.JSONObject
 
 class AetherNativeBridge(
     private val context: Context,
@@ -115,31 +112,6 @@ class AetherNativeBridge(
         }
         context.startActivity(intent)
         onDismissOverlay?.invoke()
-    }
-}
-
-class AetherPythonJsBridge {
-    @JavascriptInterface
-    fun run(code: String): String {
-        return try {
-            val py = Python.getInstance()
-            val module = py.getModule("aether_runner")
-            module.callAttr("run_snippet", code).toString()
-        } catch (t: Throwable) {
-            JSONObject().apply {
-                put("stdout", "")
-                put("stderr", t.message ?: "Chaquopy execution failed")
-                put("exitCode", 1)
-                put("durationMs", 0)
-                put("backend", "chaquopy")
-                put("loadedPackages", JSONArray())
-            }.toString()
-        }
-    }
-
-    @JavascriptInterface
-    fun getPackages(): String {
-        return JSONArray(listOf("Pillow", "fpdf2", "openpyxl", "qrcode", "sqlite3", "zipfile")).toString()
     }
 }
 

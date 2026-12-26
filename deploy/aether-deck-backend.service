@@ -1,0 +1,16 @@
+[Unit]
+Description=Aether Deck authenticated desktop backend
+After=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/AI/aether-deck-server
+ExecStart=%h/AI/aether-deck-server/deploy/start-desktop-backend.sh
+Restart=on-failure
+RestartSec=10
+MemoryMax=512M
+TasksMax=128
+UMask=0077
+
+[Install]
+WantedBy=default.target
