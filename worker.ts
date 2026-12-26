@@ -2,7 +2,7 @@ import { getProviderAdapter, transcribeWithFailover } from './src/services/provi
 import { hasKey, parseStreamRequest, VALID_PROVIDERS } from './src/services/providers/requests';
 import type { ProviderId } from './src/services/providers/types';
 interface Env { ASSETS: { fetch(req: Request): Promise<Response> }; AETHER_ACCESS_TOKEN?: string; [key: string]: unknown }
-const names: Record<ProviderId,string> = {google:'GEMINI_API_KEY',openai:'OPENAI_API_KEY',anthropic:'ANTHROPIC_API_KEY',groq:'GROQ_API_KEY',custom:'CUSTOM_LLM_API_KEY'};
+const names: Record<ProviderId,string> = {google:'GEMINI_API_KEY',openai:'OPENAI_API_KEY',anthropic:'ANTHROPIC_API_KEY',groq:'GROQ_API_KEY',nvidia:'NVIDIA_API_KEY',custom:'CUSTOM_LLM_API_KEY'};
 function json(body: unknown, status=200) {return Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})}
 async function authorized(req: Request, env: Env) {
   if (!env.AETHER_ACCESS_TOKEN) return false;

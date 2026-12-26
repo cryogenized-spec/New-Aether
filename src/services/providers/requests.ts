@@ -1,5 +1,5 @@
 import type { ChatTurn, ProviderId, ProviderStreamRequest, ReasoningEffort } from './types';
-export const VALID_PROVIDERS = new Set<ProviderId>(['google', 'openai', 'anthropic', 'groq', 'custom']);
+export const VALID_PROVIDERS = new Set<ProviderId>(['google', 'openai', 'anthropic', 'groq', 'nvidia', 'custom']);
 const VALID_EFFORTS = new Set<ReasoningEffort>(['Off', 'Low', 'Med', 'High', 'Auto']);
 
 export function hasKey(name: string, env: Record<string, string | undefined>): boolean {

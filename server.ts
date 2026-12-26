@@ -49,6 +49,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
       openai: hasKey('OPENAI_API_KEY'),
       anthropic: hasKey('ANTHROPIC_API_KEY'),
       groq: hasKey('GROQ_API_KEY'),
+      nvidia: hasKey('NVIDIA_API_KEY'),
       custom: hasKey('CUSTOM_LLM_API_KEY'),
     },
     stt: {
@@ -191,7 +192,7 @@ app.post('/api/stt', async (req: Request, res: Response) => {
 
 app.post('/api/ping', (req: Request, res: Response) => {
   const provider = req.body?.provider as ProviderId;
-  const keys: Record<ProviderId, string> = { google:'GEMINI_API_KEY', openai:'OPENAI_API_KEY', anthropic:'ANTHROPIC_API_KEY', groq:'GROQ_API_KEY', custom:'CUSTOM_LLM_API_KEY' };
+  const keys: Record<ProviderId, string> = { google:'GEMINI_API_KEY', openai:'OPENAI_API_KEY', anthropic:'ANTHROPIC_API_KEY', groq:'GROQ_API_KEY', nvidia:'NVIDIA_API_KEY', custom:'CUSTOM_LLM_API_KEY' };
   if (!VALID_PROVIDERS.has(provider)) { res.status(400).json({error:'Unknown provider'}); return; }
   const configured=hasKey(keys[provider]);
   res.status(configured?200:503).json({ok:configured,configured,provider,error:configured?undefined:'Provider key not configured'});

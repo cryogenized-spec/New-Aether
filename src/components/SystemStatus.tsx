@@ -8,7 +8,9 @@ type NavigatorExtras = Navigator & {
   connection?: EventTarget & {effectiveType?: string; downlink?: number};
 };
 type Health = { label: string; detail: string; kind: 'ok'|'warn'|'off'; ms?: number };
-type Conditions = {temperature_2m: number; surface_pressure: number; relative_humidity_2m: number; wind_speed_10m: number};
+type Conditions = {temperature_2m: number; surface_pressure: number; relative_humidity_2m: number; wind_speed_10m: number; weather_code?:number; is_day?:number};
+function weatherIcon(w:Conditions){const code=w.weather_code;if(code===0)return w.is_day===0?'moon':'sun';if(code===1||code===2)return w.is_day===0?'cloud':'cloud_sun';if(code===3)return 'cloud';if(code===45||code===48)return 'cloud_fog';if(code!==undefined&&code>=95)return 'cloud_lightning';if(code!==undefined&&((code>=71&&code<=77)||code===85||code===86))return 'cloud_snow';if(code!==undefined&&code>=51)return 'cloud_rain';return 'cloud';}
+function weatherLabel(w:Conditions){if(w.weather_code===undefined)return 'Conditions unavailable';if(w.weather_code===3)return 'Overcast';if(w.weather_code===1||w.weather_code===2)return 'Partly cloudy';const icon=weatherIcon(w);return ({moon:'Clear night',sun:'Clear',cloud_sun:'Partly cloudy',cloud:'Cloudy',cloud_fog:'Fog',cloud_lightning:'Thunderstorm',cloud_snow:'Snow',cloud_rain:'Rain'} as Record<string,string>)[icon];}
 const initial: Health = {label:'Checking', detail:'Checking server configuration',kind:'warn'};
 function Metric({label,value}:{label:string;value:string}) {
   return <div className="min-w-0 rounded-md bg-surface-container-low/70 border border-outline-variant/40 px-3 py-2"><div className="font-label text-label-sm text-outline">{label}</div><div className="font-mono text-mono-sm text-on-surface break-words">{value}</div></div>;
@@ -81,7 +83,7 @@ export function SystemStatus({offline, streaming, mcpCount}:{offline:boolean;str
       // Round precisely once before transmission; do not retain the underlying coordinates.
       const url=new URL('https://api.open-meteo.com/v1/forecast');
       url.searchParams.set('latitude',pos.coords.latitude.toFixed(1));url.searchParams.set('longitude',pos.coords.longitude.toFixed(1));
-      url.searchParams.set('current','temperature_2m,surface_pressure,relative_humidity_2m,wind_speed_10m');
+      url.searchParams.set('current','temperature_2m,surface_pressure,relative_humidity_2m,wind_speed_10m,weather_code,is_day');
       const response=await fetch(url,{signal:AbortSignal.timeout(10000),cache:'no-store'});
       if(!response.ok)throw Error('Weather unavailable');
       const data=await response.json();
@@ -102,6 +104,7 @@ export function SystemStatus({offline, streaming, mcpCount}:{offline:boolean;str
       <span className={'w-2 h-2 shrink-0 rounded-full '+(health.kind==='ok'?'bg-success':health.kind==='off'?'bg-outline':'bg-secondary')}/>
       <span className="font-mono text-mono-sm tabular-nums shrink-0">{now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false})}</span>
       <span className="font-mono text-mono-sm truncate">{streaming?'Streaming':offline?'Offline':'API '+health.label}</span>
+      {weather&&<span aria-label={weatherLabel(weather)} className="inline-flex items-center gap-1 text-primary shrink-0"><Icon name={weatherIcon(weather)} className="text-title-md"/><span className="font-mono text-mono-sm">{Math.round(weather.temperature_2m)}°</span></span>}
       <Icon name={open?'expand_less':'expand_more'} className="text-body-md text-outline shrink-0 ml-auto"/>
     </button>
     {open&&<section id="aether-system-status" aria-label="System status details" className="order-last basis-full w-full min-w-0 rounded-xl border border-outline-variant/60 bg-surface/90 p-3 space-y-3">
@@ -118,7 +121,7 @@ export function SystemStatus({offline, streaming, mcpCount}:{offline:boolean;str
         <Metric label="MCP relay" value={mcpCount === 0 ? "Disconnected" : String(mcpCount)+" connected"}/>
       </div>
       <div className="border-t border-outline-variant/40 pt-3">
-        <div className="flex items-center justify-between gap-2 mb-2"><span className="font-title text-label-lg">Local weather</span><button type="button" disabled={weatherLoading} onClick={()=>void loadWeather()} className="min-h-[44px] px-3 rounded-full bg-surface-container-low border border-outline-variant/50 font-mono text-mono-sm disabled:opacity-50">{weatherLoading?'Loading…':weather?'Refresh weather':'Use approximate location'}</button></div>
+        <div className="flex items-center justify-between gap-2 mb-2"><span className="font-title text-label-lg inline-flex items-center gap-1"><Icon name={weather?weatherIcon(weather):"cloud"}/>{weather?weatherLabel(weather):"Local weather"}</span><button type="button" disabled={weatherLoading} onClick={()=>void loadWeather()} className="min-h-[44px] px-3 rounded-full bg-surface-container-low border border-outline-variant/50 font-mono text-mono-sm disabled:opacity-50">{weatherLoading?'Loading…':weather?'Refresh weather':'Use approximate location'}</button></div>
         {weather?<><div className="grid grid-cols-2 gap-2"><Metric label="Temperature" value={Math.round(weather.temperature_2m)+' °C'}/><Metric label="Surface pressure (model)" value={Math.round(weather.surface_pressure)+' hPa'}/><Metric label="Humidity" value={Math.round(weather.relative_humidity_2m)+'%'}/><Metric label="Wind" value={Math.round(weather.wind_speed_10m)+' km/h'}/></div><p className="font-mono text-mono-sm text-outline mt-2">Open-Meteo · fetched {weatherAt?.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</p></>:<p className="font-mono text-mono-sm text-outline">Optional: sends rounded location (~11 km grid) to Open-Meteo on request.</p>}
         {weatherError&&<p role="alert" className="font-mono text-mono-sm text-secondary mt-2">{weatherError}</p>}
       </div>

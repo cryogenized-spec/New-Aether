@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ComposerBar } from '../components/ComposerBar';
 import { SystemStatus } from '../components/SystemStatus';
 import { Icon } from '../components/Icon';
-import { InlineErrorBanner } from '../components/InlineErrorBanner';
+import { NotificationPanel } from '../components/NotificationPanel';
 import { MarkdownText } from '../components/MarkdownText';
 import { runPython } from '../services/pythonBridge';
 import type {
@@ -384,6 +384,7 @@ export function MainChat({
   onToast,
 }: MainChatProps) {
   const [draft, setDraft] = useState('');
+  const [fieldToolsOpen,setFieldToolsOpen]=useState(false);
   useEffect(()=>{if(draftInsert!==null){setDraft(prev=>prev?prev+'\n\n'+draftInsert:draftInsert);onConsumeDraft();}},[draftInsert,onConsumeDraft]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -442,16 +443,10 @@ export function MainChat({
       {/* Scrollable Chat Thread */}
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4">
         <div className="w-full flex flex-col gap-4 pb-4">
-          <InlineErrorBanner
-            banner={bannerError}
-            isOffline={isOffline}
-            onOpenLockbox={onOpenLockbox}
-            onDismiss={onDismissBanner}
-          />
-
           {/* Expandable live status, retaining direct access to MCP settings */}
           <div className="flex flex-wrap items-start justify-between gap-2">
             <SystemStatus offline={isOffline} streaming={isStreaming} mcpCount={mcpLiveCount} />
+            <NotificationPanel banner={bannerError} offline={isOffline} errors={thread.messages} onDismiss={onDismissBanner} onOpenLockbox={onOpenLockbox}/>
             <button
               type="button"
               onClick={onOpenConnectors}
@@ -461,13 +456,13 @@ export function MainChat({
               <span className={"w-2 h-2 rounded-full shrink-0 " + (mcpLiveCount > 0 ? "bg-success" : "bg-outline")} />
               <span className="font-mono text-mono-sm tabular-nums">{mcpLiveCount}</span>
               <Icon name="hub" className="text-body-md text-primary" />
-              <Icon name="terminal" className="text-body-md text-secondary" />
-              <Icon name="android" className="text-body-md text-success" />
+
             </button>
           </div>
 
+          <button type="button" aria-label="Field tools" aria-expanded={fieldToolsOpen} onClick={()=>setFieldToolsOpen(v=>!v)} className="self-start min-h-[44px] inline-flex items-center gap-2 px-3 rounded-full bg-surface/80 border border-outline-variant/60"><Icon name="wrench"/><span className="font-label text-label-sm">Tools</span><Icon name={fieldToolsOpen?'expand_less':'expand_more'}/></button>
           {/* Compact Callable Field Tool Chips (Bubble Level, OCR Reader, QR Scanner) */}
-          <div
+          {fieldToolsOpen&&<div
             aria-label="Field Utility Tools"
             className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 max-w-full"
           >
@@ -488,9 +483,9 @@ export function MainChat({
                 <span className="font-mono text-mono-sm whitespace-nowrap">{chip.label}</span>
               </button>
             ))}
-          </div>
+          </div>}
 
-          {thread.messages.map((msg) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
+          {thread.messages.filter(msg=>!msg.isError).map((msg) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
             {msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end max-w-full">
                 <div className="max-w-[88%] min-w-0 rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/45 via-surface/85 to-cosmic-indigo/45 border border-sapphire/50 backdrop-blur-md overflow-x-auto">

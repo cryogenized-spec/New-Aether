@@ -1,0 +1,6 @@
+import { Icon } from './Icon';
+import type { WorkspacePage } from '../types';
+const shortcuts=[{page:'project',label:'Project',icon:'folder_open',color:'text-primary'},{page:'artifacts',label:'Artifacts',icon:'perm_media',color:'text-secondary'},{page:'saved',label:'Saved',icon:'bookmark',color:'text-primary'},{page:'memory',label:'Memory',icon:'psychology',color:'text-success'}] as const;
+export function WorkspaceRail({active,onSelect}:{active?:WorkspacePage;onSelect:(page:WorkspacePage)=>void}){
+ return <nav aria-label="Workspace shortcuts" className="px-3 pt-2 pb-safe border-t border-outline-variant/50 bg-obsidian/95 grid grid-cols-4 gap-1.5 shrink-0">{shortcuts.map(item=><button key={item.page} type="button" aria-current={active===item.page?'page':undefined} onClick={()=>onSelect(item.page)} className={'min-h-[52px] min-w-[44px] flex flex-col items-center justify-center gap-1 p-1.5 rounded-DEFAULT border active:scale-95 transition-transform '+(active===item.page?'bg-sapphire/15 border-sapphire/60':'bg-surface-container-low/75 border-outline-variant/40')}><Icon name={item.icon} className={'text-title-md '+item.color}/><span className="font-label text-label-sm text-on-surface whitespace-nowrap">{item.label}</span></button>)}</nav>;
+}

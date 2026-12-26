@@ -1362,7 +1362,7 @@ export default function App() {
             />
           )}
 
-          {mainView === 'workspace' && <WorkspaceScreen page={workspacePage} projects={projects} artifacts={artifacts} saved={saved} memories={memories} memoryPrefs={memoryPrefs} lastContext={lastContext} onBack={()=>setMainView(workspaceReturn)} onCreateProject={createProject} onUpload={uploadArtifact} onRemoveArtifact={removeArtifact} onReuse={reuseText} onOpenThread={openThread} onSavedChange={setSaved} onMemoryChange={setMemories} onMemoryPrefs={setMemoryPrefs} onToast={showToast}/>}
+          {mainView === 'workspace' && <WorkspaceScreen page={workspacePage} onSelectPage={setWorkspacePage} projects={projects} artifacts={artifacts} saved={saved} memories={memories} memoryPrefs={memoryPrefs} lastContext={lastContext} onBack={()=>setMainView(workspaceReturn)} onCreateProject={createProject} onUpload={uploadArtifact} onRemoveArtifact={removeArtifact} onReuse={reuseText} onOpenThread={openThread} onSavedChange={setSaved} onMemoryChange={setMemories} onMemoryPrefs={setMemoryPrefs} onToast={showToast}/>}
           {mainView === 'projects' && (
             <ProjectsScreen
               projects={projects}

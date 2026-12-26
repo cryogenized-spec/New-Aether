@@ -1,0 +1,20 @@
+# Aether Deck — integration matrix
+ 
+Status is based on source inspection and mocked integration testing, not claims of live provider or physical device verification.
+
+| Feature | PWA implementation | Remaining work |
+| --- | --- | --- |
+| Workspace project / artifacts / bookmarks / curated memory | Local storage and original file IndexedDB, project model and prompt settings; mobile regression tests | Backup/export and optional cross-device sync; direct binary/file context ingestion; automatic memory extraction if explicitly desired |
+| Chat / streaming / abort / reasoning | Provider adapters, streamed events; NVIDIA NIM Lightning added, reasoning budgets and tool loop | Configure NVIDIA_API_KEY as a Worker secret, unlock with existing Aether access code, verify actual account/model availability and stream; OpenAI complimentary-pool accounting still needs org usage credentials and validation |
+| Notifications | Compact in-app bell; API errors moved out of chat, offline notice and current thread errors; X/outside/Escape close | Persist dismissals/unread state across sessions; OS notification listener, native notification background delivery, and email notifications are separate work |
+| Time and weather | Time display, browser health, explicit rounded location forecast, dynamic weather icon; NVIDIA exposes get_current_time and get_weather through structured function schemas | Test on phone with permitted location; weather is model estimate, not physical sensor data. Weather tool currently uses explicitly named city rather than device geolocation. |
+| Phone stats | Browser network, battery if exposed, coarse RAM capacity, frame-rate sample, CPU threads; appropriately labelled | Android system-wide RAM/CPU/device stats, actual barometer, thermal state, FPS, battery and sensor accuracy via native bridge |
+| Field tools | Bubble level, OCR, QR scanner; file picker and clipboard browser capabilities | Physical Android permissions and motion/camera/mic checks; OCR on-device first use can fetch language assets, native offline model packaging optional |
+| Speech | Browser recording and server STT route, Cloudflare/Groq credential-dependent | Verify recording, actual provider quota and native hands-free microphone/assistant lifecycle |
+| MCP | Config/relay socket/confirmation/capability registry; only enabled available capabilities described in prompt | Provision authenticated relay, verify handshake and actual remote tools. Model-bound MCP discovery -> schema mapping -> tool dispatch -> tool result loop; project-specific permissions and tool schema delivery remain to be wired. ChatGPT's own connectors are not transferable credentials. |
+| Web tool calling | NVIDIA only: fixed safe server-side time and city weather functions; tool results streamed to UI and returned to model; partial SSE and reasoning tests mocked | Actual NIM account test, extend tool schemas to additional PWA capabilities with explicit permission and mediation; other provider adapters need tool-loop integration |
+| Python | Existing controls, runtime-unavailable response is honest | Lazy-loaded Pyodide (large download; opt-in), or isolated native/remote interpreter. Never display fake execution results. |
+| Native Android assistant | Browser installable PWA, no service/assistant role | Capacitor/native Android shell, Android ROLE_ASSISTANT/VoiceInteractionService, system invocation, lifecycle, permissions, native bridge/security tests |
+| Device integrations | Native-only capabilities clearly marked | Shizuku/ADB, accessibility automation, launch intents, notification listener, screen capture, filesystem and background service via Android APIs and user permissions; no fabricated success |
+| Email | Planned, not implemented | Choose Gmail OAuth or IMAP support; scoped auth on server, inbox/thread/compose UI; read-only initially, explicit send; credentials never stored in client bundle |
+| Deployment | Existing Cloudflare HTTPS, access-code-gated API, incremental PWA assets | Live credential checks and physical Android QA before APK release |

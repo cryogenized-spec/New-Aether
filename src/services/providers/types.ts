@@ -1,4 +1,4 @@
-export type ProviderId = 'google' | 'openai' | 'anthropic' | 'groq' | 'custom';
+export type ProviderId = 'google' | 'openai' | 'anthropic' | 'groq' | 'nvidia' | 'custom';
 export type ReasoningEffort = 'Off' | 'Low' | 'Med' | 'High' | 'Auto';
 
 export type StreamErrorCode =

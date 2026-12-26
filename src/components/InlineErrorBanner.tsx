@@ -17,7 +17,7 @@ export function InlineErrorBanner({
   const effective: InlineBannerState | null = isOffline
     ? {
         code: 'offline',
-        message: 'Device is offline. Local history and Python sandbox remain available.',
+        message: 'Device is offline. Local history, saved items and stored artifacts remain available.',
       }
     : banner;
 

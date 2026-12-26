@@ -54,6 +54,7 @@ export const VENDOR_MODELS: Record<
       shortLabel: 'R1',
     },
   ],
+  nvidia: [{id:"nvidia/nemotron-3.5-lightning-30b-a3b",label:"Nemotron 3.5 Lightning",badge:"NVIDIA NIM · Tools",shortLabel:"N3.5"}],
   custom: [
     {
       id: 'local-qwen-2.5-coder',
@@ -187,6 +188,9 @@ export const INITIAL_PROVIDERS: ProviderConfig[] = [
     models: ['llama-3.3-70b-versatile', 'deepseek-r1-distill-70b'],
     status: 'unconfigured',
     serverEnvVar: 'GROQ_API_KEY',
+  },
+  {
+    id: 'nvidia', name:'NVIDIA NIM', defaultModel:'nvidia/nemotron-3.5-lightning-30b-a3b', models:['nvidia/nemotron-3.5-lightning-30b-a3b'], status:'unconfigured', serverEnvVar:'NVIDIA_API_KEY',
   },
   {
     id: 'custom',

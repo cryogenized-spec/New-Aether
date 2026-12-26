@@ -20,6 +20,7 @@ const VENDORS: Array<{ id: VendorId; label: string }> = [
   { id: 'openai', label: 'OpenAI' },
   { id: 'anthropic', label: 'Anthropic' },
   { id: 'groq', label: 'Groq' },
+  { id: 'nvidia', label: 'NVIDIA' },
   { id: 'custom', label: 'Custom' },
 ];
 
@@ -184,6 +185,7 @@ export function QuickInferenceSheet({
           </div>
         </div>
 
+        {active.provider==="nvidia"&&<p className="text-outline text-body-sm">Nemotron: Off disables thinking; Low, Med and High set reasoning budgets. Auto uses the endpoint default.</p>}
         {/* Reasoning Effort */}
         <div className="flex flex-col gap-gutter-xs">
           <div className="flex items-center justify-between gap-gutter-sm">

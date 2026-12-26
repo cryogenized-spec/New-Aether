@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ComposerBar } from '../components/ComposerBar';
 import { Icon } from '../components/Icon';
-import { InlineErrorBanner } from '../components/InlineErrorBanner';
+import { NotificationPanel } from '../components/NotificationPanel';
 import type { FieldToolId, InlineBannerState, ProjectConfig } from '../types';
 
 interface HomePlaygroundProps {
@@ -117,12 +117,7 @@ export function HomePlayground({
       {/* Scrollable Calm Cosmic Canvas */}
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-6 flex flex-col justify-between">
         <div className="w-full">
-          <InlineErrorBanner
-            banner={bannerError}
-            isOffline={isOffline}
-            onOpenLockbox={onOpenLockbox}
-            onDismiss={onDismissBanner}
-          />
+          <div className="self-end"><NotificationPanel banner={bannerError} offline={isOffline} onDismiss={onDismissBanner} onOpenLockbox={onOpenLockbox}/></div>
         </div>
 
         <div className="my-auto flex flex-col items-center justify-center gap-6 py-8">

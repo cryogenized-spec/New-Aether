@@ -1,3 +1,4 @@
+import { WorkspaceRail } from './WorkspaceRail';
 import { useMemo, useRef, useState } from 'react';
 import type { ChatThread, MainView, ProjectConfig, WorkspacePage } from '../types';
 import { Icon } from './Icon';
@@ -273,30 +274,7 @@ export function NavigationDrawer({
           </section>
         </div>
 
-        {/* Bottom Quick-Links Rail → opens mutually exclusive right_settings drawer */}
-        <nav
-          aria-label="Workspace shortcuts"
-          className="px-page-margin pt-gutter-sm pb-safe border-t border-outline-variant/50 bg-obsidian/70 grid grid-cols-4 gap-gutter-xs shrink-0"
-        >
-          {[
-            { tab: 'project' as WorkspacePage, label: 'Project', icon: 'folder_open', color: 'text-primary' },
-            { tab: 'artifacts' as WorkspacePage, label: 'Artifacts', icon: 'perm_media', color: 'text-secondary' },
-            { tab: 'saved' as WorkspacePage, label: 'Saved', icon: 'bookmark', color: 'text-primary' },
-            { tab: 'memory' as WorkspacePage, label: 'Memory', icon: 'psychology', color: 'text-success' },
-          ].map((item) => (
-            <button
-              key={item.tab}
-              type="button"
-              onClick={() => onOpenWorkspacePage(item.tab)}
-              className="min-h-[52px] min-w-[44px] flex flex-col items-center justify-center gap-1 p-1.5 rounded-DEFAULT border bg-surface-container-low/75 border-outline-variant/40 active:scale-95 transition-transform text-center cursor-pointer"
-            >
-              <Icon name={item.icon} className={`text-title-md ${item.color}`} />
-              <span className="font-label text-label-sm text-on-surface leading-tight whitespace-nowrap">
-                {item.label}
-              </span>
-            </button>
-          ))}
-        </nav>
+        <WorkspaceRail onSelect={onOpenWorkspacePage}/>
       </aside>
 
       <button

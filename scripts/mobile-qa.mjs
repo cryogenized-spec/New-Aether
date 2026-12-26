@@ -35,9 +35,9 @@ await check('Weather is explicit, rounded and correctly labelled',async()=>{
  const button=page.getByRole('button',{name:'System status',exact:true});await button.click();
  await context.grantPermissions(['geolocation']);await context.setGeolocation({latitude:-26.1234,longitude:28.5678});
  let weatherUrl;
- await page.route('https://api.open-meteo.com/**',async r=>{weatherUrl=new URL(r.request().url());await r.fulfill({json:{current:{temperature_2m:23,surface_pressure:855,relative_humidity_2m:51,wind_speed_10m:8}}});});
+ await page.route('https://api.open-meteo.com/**',async r=>{weatherUrl=new URL(r.request().url());await r.fulfill({json:{current:{temperature_2m:23,surface_pressure:855,relative_humidity_2m:51,wind_speed_10m:8,weather_code:61,is_day:1}}});});
  await page.getByRole('button',{name:'Use approximate location'}).click();
- await page.getByText('855 hPa',{exact:true}).waitFor();
+ await page.getByText('855 hPa',{exact:true}).waitFor();await page.getByText('Rain',{exact:true}).waitFor();
  assert.equal(weatherUrl.searchParams.get('latitude'),'-26.1');assert.equal(weatherUrl.searchParams.get('longitude'),'28.6');
  await button.click();assert.equal(await button.getAttribute('aria-expanded'),'false');
 });
@@ -60,6 +60,7 @@ await check('History drawer and search',async()=>{
  await page.getByRole('button',{name:'Close history drawer',exact:true}).click();
 });
 await check('Field tools open',async()=>{
+ await page.getByRole('button',{name:'Field tools',exact:true}).click();
  for(const label of ['Bubble Level','OCR Reader','QR Scan']){
    await page.getByRole('button',{name:label,exact:true}).click();
    const dialog=page.getByRole('dialog'); await dialog.waitFor();
@@ -72,6 +73,26 @@ async function workspace(label){
  await page.getByRole('navigation',{name:'Workspace shortcuts'}).getByRole('button',{name:label,exact:true}).click();
 }
 async function back(){await page.getByRole('button',{name:'Back to workspace'}).click();}
+await check('Notifications panel closes via X and outside',async()=>{
+ const b=page.getByRole('button',{name:'Notifications',exact:true});
+ await b.click();await page.getByRole('region',{name:'Notification panel'}).waitFor();
+ await page.getByRole('button',{name:'Close notifications'}).click();assert.equal(await b.getAttribute('aria-expanded'),'false');
+ await b.click();await page.getByRole('button',{name:'System status',exact:true}).click();assert.equal(await b.getAttribute('aria-expanded'),'false');await page.getByRole('button',{name:'System status',exact:true}).click();
+});
+await check('NVIDIA provider and reasoning settings',async()=>{
+ await page.getByRole('button',{name:/Kernel Ops/}).click();await page.getByRole('tab',{name:'NVIDIA',exact:true}).click();
+ await page.getByRole('radio',{name:'Med',exact:true}).click();await page.getByRole('button',{name:'Close Quick Inference',exact:true}).click();
+ await page.locator('textarea:visible').first().fill('QA only NVIDIA');await page.getByRole('button',{name:'Send message',exact:true}).click();
+ await page.waitForFunction(()=>document.body.innerText.includes('QA only NVIDIA'));await page.waitForTimeout(300);
+ assert.equal(payload.provider,'nvidia');assert.equal(payload.model,'nvidia/nemotron-3.5-lightning-30b-a3b');assert.equal(payload.reasoningEffort,'Med');
+});
+await check('Workspace rail stays pinned across pages',async()=>{
+ await workspace('Artifacts');const rail=page.getByRole('navigation',{name:'Workspace shortcuts'});
+ for(const [label,heading] of [['Saved','Saved'],['Memory','Memory'],['Project','New Project'],['Artifacts','Artifacts']]){
+  await rail.getByRole('button',{name:label,exact:true}).click();await page.getByRole('heading',{name:heading,exact:true}).waitFor();assert.equal(await rail.getByRole('button').count(),4);
+  const box=await rail.boundingBox();assert.ok(box.y+box.height<=873&&box.y>780);
+ }await back();
+});
 await check('Workspace project creation and scoped inference',async()=>{
  await workspace('Project');
  await page.getByRole('textbox',{name:'New project name'}).fill('QA Workspace');
