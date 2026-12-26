@@ -1,4 +1,4 @@
-import { getProviderAdapter, transcribeWithFailover } from './src/services/providers/serverAdapters';
+import { embedTextsWithGemini, getProviderAdapter, transcribeWithFailover } from './src/services/providers/serverAdapters';
 import { hasKey, parseStreamRequest, VALID_PROVIDERS } from './src/services/providers/requests';
 import type { ProviderId } from './src/services/providers/types';
 interface Env { ASSETS: { fetch(req: Request): Promise<Response> }; AETHER_ACCESS_TOKEN?: string; [key: string]: unknown }
@@ -39,6 +39,14 @@ export default { async fetch(req: Request, env: Env): Promise<Response> {
     if(typeof body.audioBase64!=='string'||!body.audioBase64||body.audioBase64.length>12_000_000)return json({error:'Valid audio required'},400);
     try {return json(await transcribeWithFailover(body.audioBase64,typeof body.mimeType==='string'&&body.mimeType.startsWith('audio/')?body.mimeType:'audio/webm',req.signal,secrets));}
     catch {return json({error:'Transcription failed; verify provider credentials and quota.'},503);}
+  }
+  if (url.pathname==='/api/embeddings') {
+    const raw=body.texts;
+    if(!Array.isArray(raw)||raw.length===0||raw.length>16)return json({error:'Provide 1 to 16 texts',code:'upstream'},400);
+    const texts=raw.filter((x):x is string=>typeof x==='string'&&x.trim().length>0).map(x=>x.trim().slice(0,2000));
+    if(!texts.length)return json({error:'Non-empty text required',code:'upstream'},400);
+    try {return json(await embedTextsWithGemini(texts,secrets));}
+    catch {return json({error:'Embeddings unavailable; falling back to local index.',code:'missing_key'},503);}
   }
   if (url.pathname!=='/api/chat'&&url.pathname!=='/api/chat/stream')return json({error:'Not found'},404);
   const parsed=parseStreamRequest(body);

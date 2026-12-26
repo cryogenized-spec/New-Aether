@@ -737,3 +737,57 @@ export async function transcribeWithFailover(
   missingErr.status = 503;
   throw missingErr;
 }
+
+/**
+ * Semantic Embeddings Helper — strictly server-side using gemini-embedding-2.
+ */
+export async function embedTextsWithGemini(
+  texts: string[],
+  env: Record<string, string | undefined> = process.env
+): Promise<{ model: string; embeddings: number[][] }> {
+  const apiKey = env.GEMINI_API_KEY;
+  if (!isValidSecret(apiKey)) {
+    const err = new Error('GEMINI_API_KEY is not configured on the server.') as Error & {
+      status?: number;
+      code?: string;
+    };
+    err.status = 503;
+    err.code = 'missing_key';
+    throw err;
+  }
+
+  const sanitized = texts
+    .map((t) => (typeof t === 'string' ? t.trim().slice(0, 2000) : ''))
+    .filter(Boolean)
+    .slice(0, 16);
+
+  if (sanitized.length === 0) {
+    const err = new Error('At least one non-empty text string is required.') as Error & {
+      status?: number;
+      code?: string;
+    };
+    err.status = 400;
+    err.code = 'upstream';
+    throw err;
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+
+  const result = await ai.models.embedContent({
+    model: 'gemini-embedding-2',
+    contents: sanitized,
+  });
+
+  const embeddings = (result.embeddings ?? [])
+    .map((entry) => (Array.isArray(entry.values) ? entry.values : []))
+    .filter((vec) => vec.length > 0);
+
+  return {
+    model: 'gemini-embedding-2',
+    embeddings,
+  };
+}
+

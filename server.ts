@@ -5,6 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import {
+  embedTextsWithGemini,
   getProviderAdapter,
   transcribeWithFailover,
 } from './src/services/providers/serverAdapters';
@@ -196,6 +197,38 @@ app.post('/api/ping', (req: Request, res: Response) => {
   if (!VALID_PROVIDERS.has(provider)) { res.status(400).json({error:'Unknown provider'}); return; }
   const configured=hasKey(keys[provider]);
   res.status(configured?200:503).json({ok:configured,configured,provider,error:configured?undefined:'Provider key not configured'});
+});
+
+app.post('/api/embeddings', async (req: Request, res: Response) => {
+  const rawTexts = req.body?.texts;
+  if (!Array.isArray(rawTexts) || rawTexts.length === 0 || rawTexts.length > 16) {
+    res.status(400).json({ error: 'Provide between 1 and 16 text strings.', code: 'upstream' });
+    return;
+  }
+  const texts = rawTexts
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim().slice(0, 2000));
+  if (texts.length === 0) {
+    res.status(400).json({ error: 'At least one non-empty text string is required.', code: 'upstream' });
+    return;
+  }
+  try {
+    const result = await embedTextsWithGemini(texts, process.env);
+    res.json(result);
+  } catch (err: unknown) {
+    const status =
+      typeof err === 'object' && err !== null && 'status' in err
+        ? Number((err as { status?: number }).status)
+        : 503;
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: string }).code)
+        : status === 429
+        ? 'quota_429'
+        : 'upstream';
+    const message = err instanceof Error ? err.message : 'Embeddings request failed.';
+    res.status(status >= 400 && status < 600 ? status : 503).json({ error: message, code });
+  }
 });
 async function startServer() {
   if (!isProd) {

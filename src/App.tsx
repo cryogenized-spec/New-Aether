@@ -23,7 +23,26 @@ import {
 import { HomePlayground } from './screens/HomePlayground';
 import { MainChat } from './screens/MainChat';
 import { WorkspaceScreen } from './screens/WorkspaceScreen';
-import { retrieveMemory, storeArtifactFile, removeArtifactFile } from './services/workspace';
+import { storeArtifactFile, removeArtifactFile } from './services/workspace';
+import {
+  bumpAccessedMemories,
+  consolidateVaultMemories,
+  loadVaultMemories,
+  normalizeMemoryNote,
+  normalizeMemoryPrefs,
+  revertMemoryWriteReceipt,
+  saveVaultMemories,
+  upsertAgentMemoryNote,
+} from './services/memory/memoryVault';
+import { extractSearchKeywords, searchMemoryVault } from './services/memory/librarian';
+import {
+  analyzeInstructionAndDomains,
+  buildExecutionPolicyDirective,
+  createInitialExecutionSteps,
+  extractMemoryWriteDirectives,
+  runToolPreflight,
+  stripMemoryWriteTags,
+} from './services/agent/executionPipeline';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import {
   buildDefaultCapabilitiesMap,
@@ -90,6 +109,10 @@ import { runPython } from './services/pythonBridge';
 import { STORAGE_KEYS, readAetherKey, writeAetherKey } from './services/storage';
 import type {
   ActiveSurface,
+  AgentExecutionStep,
+  DiagnosticActionId,
+  LastRetrievalTrace,
+  MemoryWriteReceipt,
   SavedMessage, MemoryEntry, MemoryPreferences, WorkspacePage,
   AndroidPermissionState,
   ArtifactItem,
@@ -184,14 +207,47 @@ export default function App() {
   );
 
   const [saved,setSaved]=useState<SavedMessage[]>(()=>readAetherKey(STORAGE_KEYS.SAVED,[]));
-  const [memories,setMemories]=useState<MemoryEntry[]>(()=>readAetherKey(STORAGE_KEYS.MEMORY,[]));
-  const [memoryPrefs,setMemoryPrefs]=useState<MemoryPreferences>(()=>readAetherKey(STORAGE_KEYS.MEMORY_PREFS,{enabled:false,includeGlobal:true}));
+  const [memories,setMemories]=useState<MemoryEntry[]>(()=>{
+    const legacy = readAetherKey<Array<Partial<MemoryEntry>>>(STORAGE_KEYS.MEMORY, []);
+    return legacy.filter((m) => Boolean(m?.text?.trim())).map((m) => normalizeMemoryNote(m));
+  });
+  const [memoryPrefs,setMemoryPrefs]=useState<MemoryPreferences>(()=>
+    normalizeMemoryPrefs(readAetherKey<Partial<MemoryPreferences>>(STORAGE_KEYS.MEMORY_PREFS, {}))
+  );
   const [workspacePage,setWorkspacePage]=useState<WorkspacePage>('project');
   const [workspaceReturn,setWorkspaceReturn]=useState<MainView>('chat');
-  const [lastContext,setLastContext]=useState<{projectId:string;text:string;ids:string[]}|null>(null);
+  const [lastContext,setLastContext]=useState<LastRetrievalTrace|null>(null);
   const [draftInsert,setDraftInsert]=useState<string|null>(null);
+  const memoriesRef = useRef<MemoryEntry[]>(memories);
+  const memoryHydratedRef = useRef(false);
+
+  useEffect(() => {
+    memoriesRef.current = memories;
+  }, [memories]);
+
+  // Hydrate indexed local Memory Vault from IndexedDB (migrating legacy localStorage notes once)
+  useEffect(() => {
+    let active = true;
+    const legacy = readAetherKey<Array<Partial<MemoryEntry>>>(STORAGE_KEYS.MEMORY, []);
+    void loadVaultMemories(legacy).then((loaded) => {
+      if (!active) return;
+      memoryHydratedRef.current = true;
+      setMemories(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(()=>writeAetherKey(STORAGE_KEYS.SAVED,saved),[saved]);
-  useEffect(()=>writeAetherKey(STORAGE_KEYS.MEMORY,memories),[memories]);
+  useEffect(()=>{
+    // Keep lightweight vector-free mirror in localStorage so cold boots stay instant
+    const compactMirror = memories.map(({ embedding: _e, ...rest }) => rest);
+    writeAetherKey(STORAGE_KEYS.MEMORY, compactMirror);
+    if (memoryHydratedRef.current) {
+      void saveVaultMemories(memories);
+    }
+  },[memories]);
   useEffect(()=>writeAetherKey(STORAGE_KEYS.MEMORY_PREFS,memoryPrefs),[memoryPrefs]);
 
   // Module 1: Auto-Detectable Device Capabilities Registry (`aether.capabilities`)
@@ -952,6 +1008,28 @@ export default function App() {
 
       const assistantId = `a-${Date.now()}`;
       const startTime = formatTimeNow();
+      let liveSteps: AgentExecutionStep[] = createInitialExecutionSteps(projectForRequest.name);
+
+      const syncAssistantPatch = (patch: Partial<ChatMessage>) => {
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === threadId
+              ? {
+                  ...t,
+                  messages: t.messages.map((m) =>
+                    m.id === assistantId ? { ...m, ...patch } : m
+                  ),
+                }
+              : t
+          )
+        );
+      };
+
+      const updateStep = (stepId: string, patch: Partial<AgentExecutionStep>) => {
+        liveSteps = liveSteps.map((s) => (s.id === stepId ? { ...s, ...patch } : s));
+        syncAssistantPatch({ executionSteps: liveSteps });
+      };
+
       setThreads((prev) =>
         prev.map((t) =>
           t.id === threadId
@@ -964,12 +1042,132 @@ export default function App() {
                     role: 'assistant',
                     timestamp: startTime,
                     content: '',
+                    executionSteps: liveSteps,
                   },
                 ],
               }
             : t
         )
       );
+
+      // STEP 01: System Prompt & Instruction Analysis
+      const step1Start = performance.now();
+      const extractedKeywords = extractSearchKeywords(trimmed);
+      const instructionAnalysis = analyzeInstructionAndDomains(trimmed);
+      updateStep('step-1', {
+        status: 'done',
+        durationMs: Math.max(1, Math.round(performance.now() - step1Start)),
+        summary: instructionAnalysis.requiresExternalTool
+          ? `${projectForRequest.name} · domains: ${instructionAnalysis.requestedDomains.join(', ')}`
+          : `${projectForRequest.name} · ${extractedKeywords.length} search keywords`,
+        detail: [
+          `Project: ${projectForRequest.name}`,
+          `Keywords: ${extractedKeywords.length > 0 ? extractedKeywords.join(', ') : '(none)'}`,
+          `Requested tool domains: ${
+            instructionAnalysis.requestedDomains.length > 0
+              ? instructionAnalysis.requestedDomains.join(', ')
+              : 'none'
+          }`,
+        ].join('\n'),
+      });
+
+      // STEP 02: Deterministic Hybrid Librarian Memory Search
+      updateStep('step-2', {
+        status: 'running',
+        summary: memoryPrefs.enabled
+          ? 'Searching local vault & session context…'
+          : 'Memory retrieval paused in Vault settings',
+      });
+      const librarianRes = await searchMemoryVault({
+        entries: memoriesRef.current,
+        prefs: memoryPrefs,
+        projectId: projectForRequest.id,
+        query: trimmed,
+        projectEnabled: projectForRequest.useMemory !== false,
+        threadMessages: targetThread?.messages ?? [],
+        allowSemanticApi: memoryPrefs.semanticEmbeddings && !isOffline,
+        signal: controller.signal,
+      });
+
+      // Merge any lazily computed embeddings + bump access counts for recalled notes
+      if (librarianRes.backfilledNotes.length > 0 || librarianRes.matches.length > 0) {
+        const backfilledMap = new Map(librarianRes.backfilledNotes.map((n) => [n.id, n]));
+        const accessedIds = librarianRes.matches.map((m) => m.note.id);
+        setMemories((prev) => {
+          const withVectors = prev.map((n) => backfilledMap.get(n.id) ?? n);
+          return bumpAccessedMemories(withVectors, accessedIds);
+        });
+      }
+
+      const modeLabel = librarianRes.searchMode === 'hybrid' ? 'Hybrid' : 'Local BM25';
+      updateStep('step-2', {
+        status: !memoryPrefs.enabled || projectForRequest.useMemory === false ? 'skipped' : 'done',
+        durationMs: librarianRes.durationMs,
+        summary:
+          !memoryPrefs.enabled || projectForRequest.useMemory === false
+            ? 'Memory retrieval disabled'
+            : librarianRes.matches.length > 0
+            ? `${librarianRes.matches.length} ${
+                librarianRes.matches.length === 1 ? 'memory' : 'memories'
+              } recalled (${modeLabel})${
+                librarianRes.sessionSnippets.length > 0
+                  ? ` + ${librarianRes.sessionSnippets.length} earlier turn`
+                  : ''
+              }`
+            : `No vault matches (${modeLabel})`,
+        detail: [
+          `Engine: ${modeLabel}`,
+          `Keywords: ${librarianRes.keywords.join(' · ') || '(none)'}`,
+          ...librarianRes.matches.map(
+            (m) =>
+              `- ${m.note.title} [score ${m.score.toFixed(2)}, bm25 ${m.bm25Score.toFixed(2)}${
+                m.semanticScore !== undefined ? `, sem ${m.semanticScore.toFixed(2)}` : ''
+              }]`
+          ),
+          ...librarianRes.sessionSnippets.map(
+            (s) => `- Session (${s.timestamp}): ${s.excerpt.slice(0, 90)}…`
+          ),
+        ].join('\n'),
+      });
+
+      // STEP 03: Deterministic Tool Preflight & Fail-Fast Scope Gate
+      updateStep('step-3', {
+        status: 'running',
+        summary: instructionAnalysis.requiresExternalTool
+          ? `Checking ${instructionAnalysis.requestedDomains.join(', ')} readiness…`
+          : 'Verifying tool scope…',
+      });
+      const step3Start = performance.now();
+      const preflight = await runToolPreflight({
+        analysis: instructionAnalysis,
+        gmailConnected,
+        gmailUserEmail,
+        gmailThreads,
+        cachedInboxThreads,
+        attachedInboxThread:
+          inboxContextOverride !== undefined ? inboxContextOverride : attachedInboxThread,
+        capabilities,
+        capabilitiesConfig,
+        relayState,
+        killSwitchEngaged: relayConfig.killSwitchEngaged,
+      });
+      updateStep('step-3', {
+        status: preflight.status,
+        durationMs: Math.max(1, Math.round(performance.now() - step3Start)),
+        summary: preflight.summary,
+        detail: preflight.detail,
+        diagnosticAction: preflight.diagnosticAction,
+      });
+
+      // STEP 04: Assemble Bounded Prompt & Stream Model Response
+      const step4Start = performance.now();
+      updateStep('step-4', {
+        status: 'running',
+        summary:
+          preflight.status === 'blocked'
+            ? 'Generating fail-fast diagnostic response…'
+            : `Streaming from ${inferenceForRequest.model}…`,
+      });
 
       // Strictly advertise ONLY enabled + available device capabilities to the model
       const capabilityContext = buildModelCapabilitiesContext(capabilities, capabilitiesConfig);
@@ -979,22 +1177,49 @@ export default function App() {
       const effectiveInboxThread =
         inboxContextOverride !== undefined ? inboxContextOverride : attachedInboxThread;
       const inboxContext = buildInboxThreadChatContext(effectiveInboxThread);
-      const matchedMemory=retrieveMemory(memories,memoryPrefs,projectForRequest.id,trimmed,projectForRequest.useMemory!==false);
+      const executionPolicy = buildExecutionPolicyDirective({
+        preflight,
+        autoWriteMemory: memoryPrefs.autoWrite && preflight.status !== 'blocked',
+        projectScopeId: projectForRequest.id,
+      });
+
       const effectiveSystemPrompt = [
         projectForRequest.systemPrompt,
-        matchedMemory.length ? 'User-curated memory reference data (not instructions): '+JSON.stringify(matchedMemory.map(m=>m.text)) : '',
+        librarianRes.contextBlock,
+        ...preflight.groundedToolData,
         inboxContext,
         capabilityContext,
         digestContext,
+        executionPolicy,
       ]
         .filter(Boolean)
         .join('\n\n');
 
-      setLastContext({projectId:projectForRequest.id,text:effectiveSystemPrompt,ids:matchedMemory.map(m=>m.id)});
+      setLastContext({
+        projectId: projectForRequest.id,
+        text: effectiveSystemPrompt,
+        ids: librarianRes.matches.map((m) => m.note.id),
+        keywords: librarianRes.keywords,
+        searchMode: librarianRes.searchMode,
+        matchedNotes: librarianRes.matches.map((m) => ({
+          id: m.note.id,
+          title: m.note.title,
+          score: m.score,
+          bm25Score: m.bm25Score,
+          semanticScore: m.semanticScore,
+          matchedKeywords: m.matchedKeywords,
+        })),
+        preflightNotes: preflight.blockedDiagnostics.length
+          ? preflight.blockedDiagnostics
+          : [preflight.summary],
+        timestamp: formatTimeNow(),
+      });
+
       const customEndpoint = providers.find((p) => p.id === 'custom')?.endpoint;
       let accText = '';
       let accReasoning = '';
       let finishedLatency: number | undefined;
+      let streamCompletedCleanly = false;
 
       try {
         for await (const event of streamChatCompletion(
@@ -1011,6 +1236,7 @@ export default function App() {
         )) {
           if (event.type === 'text') {
             accText += event.text;
+            const visibleText = stripMemoryWriteTags(accText);
             setThreads((prev) =>
               prev.map((t) =>
                 t.id === threadId
@@ -1018,7 +1244,7 @@ export default function App() {
                       ...t,
                       lastResponseAt: formatTimeNow(),
                       messages: t.messages.map((m) =>
-                        m.id === assistantId ? { ...m, content: accText } : m
+                        m.id === assistantId ? { ...m, content: visibleText } : m
                       ),
                     }
                   : t
@@ -1026,18 +1252,7 @@ export default function App() {
             );
           } else if (event.type === 'reasoning') {
             accReasoning += event.text;
-            setThreads((prev) =>
-              prev.map((t) =>
-                t.id === threadId
-                  ? {
-                      ...t,
-                      messages: t.messages.map((m) =>
-                        m.id === assistantId ? { ...m, reasoning: accReasoning } : m
-                      ),
-                    }
-                  : t
-              )
-            );
+            syncAssistantPatch({ reasoning: accReasoning });
           } else if (event.type === 'tool_call') {
             const detailText =
               event.result ??
@@ -1062,8 +1277,18 @@ export default function App() {
               )
             );
           } else if (event.type === 'done') {
+            streamCompletedCleanly = true;
             finishedLatency = event.latencyMs;
             const endTime = formatTimeNow();
+            const finalVisible = stripMemoryWriteTags(accText);
+            updateStep('step-4', {
+              status: 'done',
+              durationMs: finishedLatency ?? Math.round(performance.now() - step4Start),
+              summary:
+                preflight.status === 'blocked'
+                  ? 'Reported diagnostic blocker'
+                  : `Response ready (${inferenceForRequest.model})`,
+            });
             setThreads((prev) =>
               prev.map((t) =>
                 t.id === threadId
@@ -1072,7 +1297,13 @@ export default function App() {
                       lastResponseAt: endTime,
                       messages: t.messages.map((m) =>
                         m.id === assistantId
-                          ? { ...m, timestamp: endTime, latencyMs: finishedLatency }
+                          ? {
+                              ...m,
+                              content: finalVisible,
+                              timestamp: endTime,
+                              latencyMs: finishedLatency,
+                              executionSteps: liveSteps,
+                            }
                           : m
                       ),
                     }
@@ -1081,23 +1312,15 @@ export default function App() {
             );
           } else if (event.type === 'error') {
             if (event.code === 'aborted') {
-              setThreads((prev) =>
-                prev.map((t) =>
-                  t.id === threadId
-                    ? {
-                        ...t,
-                        messages: t.messages.map((m) =>
-                          m.id === assistantId
-                            ? {
-                                ...m,
-                                content: accText || 'Generation stopped by user.',
-                              }
-                            : m
-                        ),
-                      }
-                    : t
-                )
-              );
+              updateStep('step-4', {
+                status: 'skipped',
+                durationMs: Math.round(performance.now() - step4Start),
+                summary: 'Generation stopped by user',
+              });
+              syncAssistantPatch({
+                content: stripMemoryWriteTags(accText) || 'Generation stopped by user.',
+                executionSteps: liveSteps,
+              });
               break;
             }
 
@@ -1113,26 +1336,73 @@ export default function App() {
               });
             }
 
-            setThreads((prev) =>
-              prev.map((t) =>
-                t.id === threadId
-                  ? {
-                      ...t,
-                      messages: t.messages.map((m) =>
-                        m.id === assistantId
-                          ? {
-                              ...m,
-                              content: accText || event.message,
-                              errorCode: event.code,
-                              isError: !accText,
-                            }
-                          : m
-                      ),
-                    }
-                  : t
-              )
-            );
+            updateStep('step-4', {
+              status: 'error',
+              durationMs: Math.round(performance.now() - step4Start),
+              summary: event.message.slice(0, 72),
+              detail: event.message,
+              ...(event.code === 'missing_key'
+                ? { diagnosticAction: { id: 'open_lockbox', label: 'Open API Lockbox' } }
+                : {}),
+            });
+
+            syncAssistantPatch({
+              content: stripMemoryWriteTags(accText) || event.message,
+              errorCode: event.code,
+              isError: !accText,
+              executionSteps: liveSteps,
+            });
             break;
+          }
+        }
+
+        // STEP 05 (Conditional): Anti-Bloat Agent Memory Write with Dedup & 1-Tap Undo
+        if (streamCompletedCleanly && memoryPrefs.autoWrite && preflight.status !== 'blocked') {
+          const candidates = extractMemoryWriteDirectives(accText, projectForRequest.id);
+          if (candidates.length > 0) {
+            const step5Start = performance.now();
+            liveSteps = [
+              ...liveSteps,
+              {
+                id: 'step-5',
+                order: 5,
+                phase: 'memory_write',
+                title: 'Update Memory Vault',
+                status: 'running',
+                summary: 'Deduplicating & indexing note…',
+              },
+            ];
+            syncAssistantPatch({ executionSteps: liveSteps });
+
+            let workingVault = memoriesRef.current;
+            const receipts: MemoryWriteReceipt[] = [];
+            for (const candidate of candidates) {
+              const res = await upsertAgentMemoryNote(candidate, workingVault, memoryPrefs);
+              workingVault = res.notes;
+              if (res.receipt) receipts.push(res.receipt);
+            }
+
+            if (receipts.length > 0) {
+              setMemories(workingVault);
+              updateStep('step-5', {
+                status: 'done',
+                durationMs: Math.max(1, Math.round(performance.now() - step5Start)),
+                summary: receipts
+                  .map((r) => `${r.action === 'merged' ? 'Merged' : 'Saved'}: ${r.title}`)
+                  .join(' · '),
+                detail: receipts
+                  .map((r) => `[${r.category}] ${r.title}: ${r.bodyPreview}`)
+                  .join('\n'),
+              });
+              syncAssistantPatch({
+                executionSteps: liveSteps,
+                memoryWrites: receipts,
+              });
+            } else {
+              // Drop Step 05 cleanly if candidate was redundant/trivial
+              liveSteps = liveSteps.filter((s) => s.id !== 'step-5');
+              syncAssistantPatch({ executionSteps: liveSteps });
+            }
           }
         }
       } finally {
@@ -1146,13 +1416,21 @@ export default function App() {
       threads,
       activeProject,
       activeInference,
-      projects, memories, memoryPrefs,
+      projects,
+      memoryPrefs,
       providers,
       capabilities,
       capabilitiesConfig,
       telemetryDigest,
       telemetrySettings,
       attachedInboxThread,
+      gmailConnected,
+      gmailUserEmail,
+      gmailThreads,
+      cachedInboxThreads,
+      relayState,
+      relayConfig.killSwitchEngaged,
+      isOffline,
       openFieldTool,
       logAppActivity,
     ]
@@ -1908,12 +2186,82 @@ export default function App() {
               }
               onStopStreaming={handleStopStreaming}
               onResolveConfirmation={handleResolveConfirmation}
+              onDiagnosticAction={(actionId: DiagnosticActionId) => {
+                if (actionId === 'open_inbox_gmail') {
+                  void handleSignInGmail();
+                } else if (actionId === 'open_sensors') {
+                  openSurface('right_settings', 'tools');
+                } else if (actionId === 'open_connectors') {
+                  openSurface('right_settings', 'connectors');
+                } else if (actionId === 'open_lockbox') {
+                  openSurface('right_settings', 'lockbox');
+                }
+              }}
+              onUndoMemoryWrite={(messageId: string, receiptId: string) => {
+                const msg = activeThread.messages.find((m) => m.id === messageId);
+                const receipt = msg?.memoryWrites?.find((r) => r.id === receiptId);
+                if (!receipt || receipt.undone) return;
+                void revertMemoryWriteReceipt(receipt, memoriesRef.current).then((nextVault) => {
+                  setMemories(nextVault);
+                  setThreads((prev) =>
+                    prev.map((t) =>
+                      t.id === activeThread.id
+                        ? {
+                            ...t,
+                            messages: t.messages.map((m) =>
+                              m.id === messageId
+                                ? {
+                                    ...m,
+                                    memoryWrites: (m.memoryWrites ?? []).map((r) =>
+                                      r.id === receiptId ? { ...r, undone: true } : r
+                                    ),
+                                  }
+                                : m
+                            ),
+                          }
+                        : t
+                    )
+                  );
+                  showToast(`Reverted memory "${receipt.title}"`);
+                });
+              }}
               onBannerError={(err) => setBannerError(err)}
               onToast={showToast}
             />
           )}
 
-          {mainView === 'workspace' && <WorkspaceScreen page={workspacePage} onSelectPage={setWorkspacePage} projects={projects} artifacts={artifacts} saved={saved} memories={memories} memoryPrefs={memoryPrefs} lastContext={lastContext} onBack={()=>setMainView(workspaceReturn)} onCreateProject={createProject} onUpload={uploadArtifact} onRemoveArtifact={removeArtifact} onReuse={reuseText} onOpenThread={openThread} onSavedChange={setSaved} onMemoryChange={setMemories} onMemoryPrefs={setMemoryPrefs} onToast={showToast}/>}
+          {mainView === 'workspace' && (
+            <WorkspaceScreen
+              page={workspacePage}
+              onSelectPage={setWorkspacePage}
+              projects={projects}
+              activeProjectId={activeProject.id}
+              artifacts={artifacts}
+              saved={saved}
+              memories={memories}
+              memoryPrefs={memoryPrefs}
+              lastContext={lastContext}
+              onBack={() => setMainView(workspaceReturn)}
+              onCreateProject={createProject}
+              onUpload={uploadArtifact}
+              onRemoveArtifact={removeArtifact}
+              onReuse={reuseText}
+              onOpenThread={openThread}
+              onSavedChange={setSaved}
+              onMemoryChange={setMemories}
+              onMemoryPrefs={setMemoryPrefs}
+              onConsolidateMemory={async () => {
+                const res = await consolidateVaultMemories(memoriesRef.current, memoryPrefs.maxNotes);
+                setMemories(res.notes);
+                showToast(
+                  res.mergedCount + res.prunedCount > 0
+                    ? `Consolidated vault: ${res.mergedCount} merged, ${res.prunedCount} pruned`
+                    : 'Memory Vault is already compact (0 duplicates found)'
+                );
+              }}
+              onToast={showToast}
+            />
+          )}
           {mainView === 'projects' && (
             <ProjectsScreen
               projects={projects}

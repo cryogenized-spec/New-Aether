@@ -58,6 +58,93 @@ export interface ConfirmationAction {
   status: 'pending' | 'approved_once' | 'always_allowed' | 'denied';
 }
 
+export type ExecutionStepPhase =
+  | 'system_check'
+  | 'librarian_search'
+  | 'tool_preflight'
+  | 'tool_execute'
+  | 'generate_response'
+  | 'memory_write';
+
+export type ExecutionStepStatus =
+  | 'pending'
+  | 'running'
+  | 'done'
+  | 'skipped'
+  | 'blocked'
+  | 'error';
+
+export type DiagnosticActionId =
+  | 'open_inbox_gmail'
+  | 'open_sensors'
+  | 'open_lockbox'
+  | 'open_connectors';
+
+export interface AgentExecutionStep {
+  id: string;
+  order: number;
+  phase: ExecutionStepPhase;
+  title: string;
+  status: ExecutionStepStatus;
+  summary: string;
+  detail?: string;
+  durationMs?: number;
+  diagnosticAction?: {
+    id: DiagnosticActionId;
+    label: string;
+  };
+}
+
+export type MemoryCategory = 'preference' | 'fact' | 'project' | 'workflow' | 'contact';
+
+export interface VaultMemoryNote {
+  id: string;
+  projectId: string | null;
+  title: string;
+  text: string;
+  category: MemoryCategory;
+  tags: string[];
+  author: 'user' | 'agent';
+  pinned: boolean;
+  enabled: boolean;
+  confidence: number;
+  accessCount: number;
+  createdAt: number;
+  updatedAt: number;
+  lastAccessedAt: number;
+  embedding?: number[];
+  embeddingModel?: string;
+}
+
+export interface MemoryWriteReceipt {
+  id: string;
+  action: 'created' | 'merged';
+  noteId: string;
+  title: string;
+  bodyPreview: string;
+  category: MemoryCategory;
+  previousSnapshot?: VaultMemoryNote | null;
+  undone?: boolean;
+}
+
+export interface LastRetrievalTrace {
+  projectId: string;
+  text: string;
+  ids: string[];
+  keywords: string[];
+  searchMode: 'hybrid' | 'local_bm25';
+  matchedNotes: Array<{
+    id: string;
+    title: string;
+    score: number;
+    bm25Score: number;
+    semanticScore?: number;
+    matchedKeywords: string[];
+  }>;
+  preflightNotes: string[];
+  timestamp: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -67,6 +154,8 @@ export interface ChatMessage {
   tools?: ToolChip[];
   terminal?: TerminalBlock;
   confirmation?: ConfirmationAction;
+  executionSteps?: AgentExecutionStep[];
+  memoryWrites?: MemoryWriteReceipt[];
   errorCode?: StreamErrorCode;
   isError?: boolean;
   latencyMs?: number;
@@ -171,5 +260,11 @@ export interface InlineBannerState {
 
 export type WorkspacePage = 'project' | 'artifacts' | 'saved' | 'memory';
 export interface SavedMessage { id: string; threadId: string; projectId: string; messageId: string; content: string; role: ChatMessage['role']; collection: string; createdAt: string }
-export interface MemoryEntry { id: string; projectId: string | null; text: string; enabled: boolean }
-export interface MemoryPreferences { enabled: boolean; includeGlobal: boolean }
+export type MemoryEntry = VaultMemoryNote;
+export interface MemoryPreferences {
+  enabled: boolean;
+  includeGlobal: boolean;
+  autoWrite: boolean;
+  semanticEmbeddings: boolean;
+  maxNotes: number;
+}

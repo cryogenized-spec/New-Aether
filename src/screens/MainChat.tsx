@@ -3,12 +3,14 @@ import { ComposerBar } from '../components/ComposerBar';
 import { SystemStatus } from '../components/SystemStatus';
 import { Icon } from '../components/Icon';
 import { NotificationPanel, type UniversalInboxProps } from '../components/NotificationPanel';
+import { ExecutionTimeline } from '../components/ExecutionTimeline';
 import { MarkdownText } from '../components/MarkdownText';
 import type { InboxThreadRecord } from '../services/inbox/inboxCache';
 import { runPython } from '../services/pythonBridge';
 import type {
   ChatMessage,
   ChatThread,
+  DiagnosticActionId,
   FieldToolId,
   InlineBannerState,
   ProjectConfig,
@@ -41,6 +43,8 @@ interface MainChatProps {
     messageId: string,
     decision: 'approved_once' | 'always_allowed' | 'denied'
   ) => void;
+  onDiagnosticAction?: (actionId: DiagnosticActionId) => void;
+  onUndoMemoryWrite?: (messageId: string, receiptId: string) => void;
   onBannerError: (banner: InlineBannerState) => void;
   onToast: (msg: string) => void;
 }
@@ -90,16 +94,22 @@ function SyntaxPython({ code }: { code: string }) {
 
 function AssistantMessageBlock({
   message,
+  isActiveStreaming,
   onResolveConfirmation,
+  onDiagnosticAction,
+  onUndoMemoryWrite,
   onOpenLockbox,
   onOpenFieldTool,
   onToast,
 }: {
   message: ChatMessage;
+  isActiveStreaming: boolean;
   onResolveConfirmation: (
     messageId: string,
     decision: 'approved_once' | 'always_allowed' | 'denied'
   ) => void;
+  onDiagnosticAction?: (actionId: DiagnosticActionId) => void;
+  onUndoMemoryWrite?: (messageId: string, receiptId: string) => void;
   onOpenLockbox: () => void;
   onOpenFieldTool: (toolId: FieldToolId) => void;
   onToast: (msg: string) => void;
@@ -146,6 +156,22 @@ function AssistantMessageBlock({
           </span>
         )}
       </div>
+
+      {/* Ordered Step-by-Step Execution Timeline (Live while running, collapses on completion) */}
+      {((message.executionSteps && message.executionSteps.length > 0) ||
+        (message.memoryWrites && message.memoryWrites.length > 0)) && (
+        <ExecutionTimeline
+          steps={message.executionSteps ?? []}
+          memoryWrites={message.memoryWrites}
+          isActiveStreaming={isActiveStreaming}
+          onDiagnosticAction={onDiagnosticAction}
+          onUndoMemoryWrite={
+            onUndoMemoryWrite
+              ? (receiptId) => onUndoMemoryWrite(message.id, receiptId)
+              : undefined
+          }
+        />
+      )}
 
       {/* Collapsible Reasoning Trace */}
       {message.reasoning && (
@@ -389,6 +415,8 @@ export function MainChat({
   onSendMessage,
   onStopStreaming,
   onResolveConfirmation,
+  onDiagnosticAction,
+  onUndoMemoryWrite,
   onBannerError,
   onToast,
 }: MainChatProps) {
@@ -536,7 +564,7 @@ export function MainChat({
             ))}
           </div>}
 
-          {thread.messages.filter(msg=>!msg.isError).map((msg) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
+          {thread.messages.filter(msg=>!msg.isError).map((msg, idx, list) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
             {msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end max-w-full">
                 <div className="max-w-[88%] min-w-0 rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/45 via-surface/85 to-cosmic-indigo/45 border border-sapphire/50 backdrop-blur-md overflow-x-auto">
@@ -547,7 +575,10 @@ export function MainChat({
               <AssistantMessageBlock
                 key={msg.id}
                 message={msg}
+                isActiveStreaming={isStreaming && idx === list.length - 1}
                 onResolveConfirmation={onResolveConfirmation}
+                onDiagnosticAction={onDiagnosticAction}
+                onUndoMemoryWrite={onUndoMemoryWrite}
                 onOpenLockbox={onOpenLockbox}
                 onOpenFieldTool={onOpenFieldTool}
                 onToast={onToast}
