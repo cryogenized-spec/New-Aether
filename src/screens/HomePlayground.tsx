@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ComposerBar } from '../components/ComposerBar';
 import { Icon } from '../components/Icon';
-import { NotificationPanel } from '../components/NotificationPanel';
+import { NotificationPanel, type UniversalInboxProps } from '../components/NotificationPanel';
 import type { FieldToolId, InlineBannerState, ProjectConfig } from '../types';
 
 interface HomePlaygroundProps {
@@ -19,6 +19,7 @@ interface HomePlaygroundProps {
   onOpenSettingsDrawer: () => void;
   onOpenQuickInvoke: () => void;
   onOpenFieldTool: (toolId: FieldToolId) => void;
+  universalInbox?: UniversalInboxProps;
   onSubmitPrompt: (text: string, attachments: string[]) => void;
   onBannerError: (banner: InlineBannerState) => void;
   onToast: (msg: string) => void;
@@ -39,6 +40,7 @@ export function HomePlayground({
   onOpenSettingsDrawer,
   onOpenQuickInvoke,
   onOpenFieldTool,
+  universalInbox,
   onSubmitPrompt,
   onBannerError,
   onToast,
@@ -116,8 +118,14 @@ export function HomePlayground({
 
       {/* Scrollable Calm Cosmic Canvas */}
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-6 flex flex-col justify-between">
-        <div className="w-full">
-          <div className="self-end"><NotificationPanel banner={bannerError} offline={isOffline} onDismiss={onDismissBanner} onOpenLockbox={onOpenLockbox}/></div>
+        <div className="w-full flex justify-end">
+          <NotificationPanel
+            banner={bannerError}
+            offline={isOffline}
+            onDismiss={onDismissBanner}
+            onOpenLockbox={onOpenLockbox}
+            inbox={universalInbox}
+          />
         </div>
 
         <div className="my-auto flex flex-col items-center justify-center gap-6 py-8">

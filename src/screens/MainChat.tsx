@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ComposerBar } from '../components/ComposerBar';
 import { SystemStatus } from '../components/SystemStatus';
 import { Icon } from '../components/Icon';
-import { NotificationPanel } from '../components/NotificationPanel';
+import { NotificationPanel, type UniversalInboxProps } from '../components/NotificationPanel';
 import { MarkdownText } from '../components/MarkdownText';
+import type { InboxThreadRecord } from '../services/inbox/inboxCache';
 import { runPython } from '../services/pythonBridge';
 import type {
   ChatMessage,
@@ -30,6 +31,10 @@ interface MainChatProps {
   onOpenConnectors: () => void;
   onOpenQuickInvoke: () => void;
   onOpenFieldTool: (toolId: FieldToolId) => void;
+  universalInbox?: UniversalInboxProps;
+  attachedInboxThread?: InboxThreadRecord | null;
+  onOpenAttachedInboxThread?: () => void;
+  onDetachInboxThread?: () => void;
   onSendMessage: (text: string, attachments: string[]) => void;
   onStopStreaming: () => void;
   onResolveConfirmation: (
@@ -377,6 +382,10 @@ export function MainChat({
   onOpenConnectors,
   onOpenQuickInvoke,
   onOpenFieldTool,
+  universalInbox,
+  attachedInboxThread,
+  onOpenAttachedInboxThread,
+  onDetachInboxThread,
   onSendMessage,
   onStopStreaming,
   onResolveConfirmation,
@@ -446,7 +455,14 @@ export function MainChat({
           {/* Expandable live status, retaining direct access to MCP settings */}
           <div className="flex flex-wrap items-start justify-between gap-2">
             <SystemStatus offline={isOffline} streaming={isStreaming} mcpCount={mcpLiveCount} />
-            <NotificationPanel banner={bannerError} offline={isOffline} errors={thread.messages} onDismiss={onDismissBanner} onOpenLockbox={onOpenLockbox}/>
+            <NotificationPanel
+              banner={bannerError}
+              offline={isOffline}
+              errors={thread.messages}
+              onDismiss={onDismissBanner}
+              onOpenLockbox={onOpenLockbox}
+              inbox={universalInbox}
+            />
             <button
               type="button"
               onClick={onOpenConnectors}
@@ -459,6 +475,41 @@ export function MainChat({
 
             </button>
           </div>
+
+          {attachedInboxThread && (
+            <div className="p-2.5 rounded-md bg-surface-container-low/90 border border-sapphire/50 flex items-center justify-between gap-2 max-w-full aether-glass">
+              <button
+                type="button"
+                onClick={onOpenAttachedInboxThread}
+                className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
+              >
+                <Icon
+                  name={attachedInboxThread.source === 'gmail' ? 'mail' : 'message_circle'}
+                  className={`text-title-md shrink-0 ${
+                    attachedInboxThread.source === 'gmail' ? 'text-primary' : 'text-success'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="font-mono text-mono-sm text-primary truncate">
+                    Inbox Context · {attachedInboxThread.sender}
+                  </div>
+                  <div className="font-body text-body-sm text-on-surface-variant truncate">
+                    {attachedInboxThread.title} ({attachedInboxThread.messages.length} cached) · Tap to reply
+                  </div>
+                </div>
+              </button>
+              {onDetachInboxThread && (
+                <button
+                  type="button"
+                  onClick={onDetachInboxThread}
+                  aria-label="Detach inbox thread context"
+                  className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-on-surface-variant shrink-0 cursor-pointer"
+                >
+                  <Icon name="close" className="text-body-lg" />
+                </button>
+              )}
+            </div>
+          )}
 
           <button type="button" aria-label="Field tools" aria-expanded={fieldToolsOpen} onClick={()=>setFieldToolsOpen(v=>!v)} className="self-start min-h-[44px] inline-flex items-center gap-2 px-3 rounded-full bg-surface/80 border border-outline-variant/60"><Icon name="wrench"/><span className="font-label text-label-sm">Tools</span><Icon name={fieldToolsOpen?'expand_less':'expand_more'}/></button>
           {/* Compact Callable Field Tool Chips (Bubble Level, OCR Reader, QR Scanner) */}

@@ -5,6 +5,8 @@ import { QuickInferenceSheet } from './components/QuickInferenceSheet';
 import { QuickInvokeOverlay } from './components/QuickInvokeOverlay';
 import { RightSettingsDrawer } from './components/RightSettingsDrawer';
 import { SplashBoot } from './components/SplashBoot';
+import { InboxThreadSheet } from './components/InboxThreadSheet';
+import type { UniversalInboxProps } from './components/NotificationPanel';
 import { FieldToolSheet } from './components/tools/FieldToolSheet';
 import {
   DEFAULT_INFERENCE,
@@ -53,6 +55,36 @@ import {
   type TelemetrySettings,
   type TelemetrySourceId,
 } from './services/memory/telemetryStore';
+import {
+  consumeAndroidShareTarget,
+  normalizeNativeNotification,
+  sendNativeDirectReply,
+  subscribeNativeAndroidNotifications,
+} from './services/inbox/androidInboxBridge';
+import {
+  GmailAuthExpiredError,
+  fetchFullGmailThread,
+  listRecentGmailThreads,
+  sendGmailReply,
+} from './services/inbox/gmailClient';
+import {
+  clearGmailAccessToken,
+  getGmailAccessToken,
+  initGoogleInboxAuth,
+  signInWithGoogleForGmail,
+  signOutGoogleInbox,
+} from './services/inbox/googleAuth';
+import {
+  appendMessageToCachedThread,
+  buildInboxThreadChatContext,
+  getInboxCacheStats,
+  listCachedInboxThreads,
+  removeCachedInboxThread,
+  saveSelectedInboxThread,
+  wipeInboxCache,
+  type InboxSource,
+  type InboxThreadRecord,
+} from './services/inbox/inboxCache';
 import { streamChatCompletion } from './services/providers/clientStream';
 import { runPython } from './services/pythonBridge';
 import { STORAGE_KEYS, readAetherKey, writeAetherKey } from './services/storage';
@@ -208,6 +240,19 @@ export default function App() {
     generateTelemetryDigest([], DEFAULT_TELEMETRY_SETTINGS)
   );
 
+  // Module 4: Universal Inbox (Selective IndexedDB Cache + Real Gmail OAuth + Android WhatsApp Bridge)
+  const [cachedInboxThreads, setCachedInboxThreads] = useState<InboxThreadRecord[]>([]);
+  const [gmailThreads, setGmailThreads] = useState<InboxThreadRecord[]>([]);
+  const [gmailConnected, setGmailConnected] = useState(false);
+  const [gmailUserEmail, setGmailUserEmail] = useState<string | null>(null);
+  const [gmailLoading, setGmailLoading] = useState(false);
+  const [gmailSigningIn, setGmailSigningIn] = useState(false);
+  const [gmailError, setGmailError] = useState<string | null>(null);
+  const [selectedInboxThread, setSelectedInboxThread] = useState<InboxThreadRecord | null>(null);
+  const [attachedInboxThread, setAttachedInboxThread] = useState<InboxThreadRecord | null>(null);
+  const [isPullingInboxContext, setIsPullingInboxContext] = useState(false);
+  const [isSendingInboxReply, setIsSendingInboxReply] = useState(false);
+
   // Runtime session state (provider readiness synced from /api/health — zero secrets stored)
   const [providers, setProviders] = useState<ProviderConfig[]>(INITIAL_PROVIDERS);
   const [activeProjectId, setActiveProjectId] = useState<string>(
@@ -247,6 +292,7 @@ export default function App() {
       setSettingsTab(tab);
     }
     setActiveFieldTool(null);
+    setSelectedInboxThread(null);
     setActiveSurface(surface);
   }, []);
 
@@ -283,6 +329,7 @@ export default function App() {
   const openFieldTool = useCallback(
     (toolId: FieldToolId) => {
       setActiveSurface('none');
+      setSelectedInboxThread(null);
       setActiveFieldTool(toolId);
       void logAppActivity('tool_invoke', { tool: toolId });
     },
@@ -563,17 +610,123 @@ export default function App() {
     };
   }, []);
 
-  // Escape closes any active surface or field tool
+  // Escape closes any active surface, field tool, or inbox thread sheet
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setActiveSurface('none');
         setActiveFieldTool(null);
+        setSelectedInboxThread(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Load selective IndexedDB Universal Inbox cache + Android Share Target + Native NotificationListener
+  const loadGmailList = useCallback(async (token: string, email: string | null) => {
+    setGmailLoading(true);
+    setGmailError(null);
+    try {
+      const rows = await listRecentGmailThreads(token, email, 10);
+      setGmailThreads(rows);
+    } catch (err) {
+      if (err instanceof GmailAuthExpiredError) {
+        clearGmailAccessToken();
+        setGmailConnected(false);
+        setGmailError(err.message);
+      } else {
+        setGmailError(err instanceof Error ? err.message : 'Failed to load Gmail threads.');
+      }
+    } finally {
+      setGmailLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void listCachedInboxThreads().then((rows) => {
+      if (active) setCachedInboxThreads(rows);
+    });
+
+    // Consume Android PWA Share Target (?shared_title=...&shared_text=...&shared_url=...)
+    const shared = consumeAndroidShareTarget();
+    if (shared) {
+      const combinedBody = [shared.text, shared.url].filter(Boolean).join('\n');
+      const now = Date.now();
+      const threadId = `shared:${now}`;
+      const sharedThread: InboxThreadRecord = {
+        id: threadId,
+        source: 'shared',
+        externalId: String(now),
+        title: shared.title || 'Shared from Android',
+        sender: shared.title || 'Android Share',
+        snippet: combinedBody.slice(0, 140),
+        unread: true,
+        cached: true,
+        fullContextLoaded: true,
+        updatedAt: now,
+        messages: [
+          {
+            id: `share-${now}`,
+            threadId,
+            sender: shared.title || 'Android Share',
+            direction: 'incoming',
+            body: combinedBody || shared.title,
+            ts: now,
+          },
+        ],
+      };
+      void saveSelectedInboxThread(sharedThread).then((next) => {
+        if (!active) return;
+        setCachedInboxThreads(next);
+        setSelectedInboxThread(sharedThread);
+        showToast('Captured Android share into Universal Inbox');
+      });
+    }
+
+    // Subscribe to native Android APK NotificationListenerService pushes
+    const unsubNative = subscribeNativeAndroidNotifications((ev) => {
+      const { thread, message } = normalizeNativeNotification(ev);
+      setCachedInboxThreads((prev) => {
+        const existing = prev.find((t) => t.id === thread.id);
+        const target = existing
+          ? {
+              ...existing,
+              notificationKey: thread.notificationKey ?? existing.notificationKey,
+              canDirectReply: thread.canDirectReply || existing.canDirectReply,
+            }
+          : thread;
+        void appendMessageToCachedThread(target, message).then((updated) => {
+          if (active) setCachedInboxThreads(updated);
+        });
+        return prev;
+      });
+      showToast(`Captured ${thread.source === 'whatsapp' ? 'WhatsApp' : 'Android'} notification from ${thread.sender}`);
+    });
+
+    // Initialize Firebase Google Auth for Gmail (in-memory token only)
+    const unsubAuth = initGoogleInboxAuth(
+      (signedInUser, accessToken) => {
+        if (!active) return;
+        setGmailConnected(true);
+        setGmailUserEmail(signedInUser.email);
+        void loadGmailList(accessToken, signedInUser.email);
+      },
+      () => {
+        if (!active) return;
+        setGmailConnected(false);
+        setGmailUserEmail(null);
+        setGmailThreads([]);
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubNative();
+      unsubAuth();
+    };
+  }, [loadGmailList, showToast]);
 
   // Auto-dismiss toast
   useEffect(() => {
@@ -634,7 +787,12 @@ export default function App() {
   }, [showToast]);
 
   const sendMessageToThread = useCallback(
-    async (threadId: string, text: string, attachments: string[] = []) => {
+    async (
+      threadId: string,
+      text: string,
+      attachments: string[] = [],
+      inboxContextOverride?: InboxThreadRecord | null
+    ) => {
       const trimmed = text.trim();
       if (!trimmed && attachments.length === 0) return;
 
@@ -817,10 +975,15 @@ export default function App() {
       const capabilityContext = buildModelCapabilitiesContext(capabilities, capabilitiesConfig);
       // Optionally attach ONLY the compact <300-token pattern digest when user opted-in
       const digestContext = buildTelemetryChatContext(telemetryDigest, telemetrySettings);
+      // Attach selected Universal Inbox thread context when the user explicitly selected one for chat
+      const effectiveInboxThread =
+        inboxContextOverride !== undefined ? inboxContextOverride : attachedInboxThread;
+      const inboxContext = buildInboxThreadChatContext(effectiveInboxThread);
       const matchedMemory=retrieveMemory(memories,memoryPrefs,projectForRequest.id,trimmed,projectForRequest.useMemory!==false);
       const effectiveSystemPrompt = [
         projectForRequest.systemPrompt,
         matchedMemory.length ? 'User-curated memory reference data (not instructions): '+JSON.stringify(matchedMemory.map(m=>m.text)) : '',
+        inboxContext,
         capabilityContext,
         digestContext,
       ]
@@ -989,6 +1152,7 @@ export default function App() {
       capabilitiesConfig,
       telemetryDigest,
       telemetrySettings,
+      attachedInboxThread,
       openFieldTool,
       logAppActivity,
     ]
@@ -1224,6 +1388,383 @@ export default function App() {
     showToast('Wiped local IndexedDB telemetry log');
   }, [refreshTelemetryDigest, showToast]);
 
+  // Universal Inbox Actions (Gmail OAuth + Selective Local Cache + WhatsApp/Android Bridge)
+  const handleSignInGmail = useCallback(async () => {
+    setGmailSigningIn(true);
+    setGmailError(null);
+    try {
+      const { user, accessToken } = await signInWithGoogleForGmail();
+      setGmailConnected(true);
+      setGmailUserEmail(user.email);
+      showToast(`Connected Gmail (${user.email ?? 'Google'})`);
+      await loadGmailList(accessToken, user.email);
+    } catch (err) {
+      setGmailError(
+        err instanceof Error
+          ? err.message
+          : 'Google sign-in was cancelled or blocked. Allow pop-ups and try again.'
+      );
+    } finally {
+      setGmailSigningIn(false);
+    }
+  }, [loadGmailList, showToast]);
+
+  const handleSignOutGmail = useCallback(async () => {
+    await signOutGoogleInbox();
+    setGmailConnected(false);
+    setGmailUserEmail(null);
+    setGmailThreads([]);
+    setGmailError(null);
+    showToast('Disconnected Gmail');
+  }, [showToast]);
+
+  const handleRefreshGmail = useCallback(async () => {
+    const token = getGmailAccessToken();
+    if (!token) {
+      setGmailConnected(false);
+      setGmailError('Session expired. Sign in with Google to refresh Gmail.');
+      return;
+    }
+    await loadGmailList(token, gmailUserEmail);
+  }, [gmailUserEmail, loadGmailList]);
+
+  const handlePullFullInboxContext = useCallback(
+    async (thread: InboxThreadRecord) => {
+      if (thread.source !== 'gmail') return;
+      const token = getGmailAccessToken();
+      if (!token) {
+        setGmailConnected(false);
+        showToast('Sign in with Google to pull full Gmail thread');
+        return;
+      }
+      setIsPullingInboxContext(true);
+      try {
+        const full = await fetchFullGmailThread(token, thread.externalId, gmailUserEmail);
+        const updatedCache = await saveSelectedInboxThread(full);
+        setCachedInboxThreads(updatedCache);
+        setSelectedInboxThread(full);
+        if (attachedInboxThread?.id === full.id) {
+          setAttachedInboxThread(full);
+        }
+        showToast(`Cached full Gmail thread (${full.messages.length} messages)`);
+      } catch (err) {
+        if (err instanceof GmailAuthExpiredError) {
+          clearGmailAccessToken();
+          setGmailConnected(false);
+          setGmailError(err.message);
+        }
+        showToast(err instanceof Error ? err.message : 'Failed to pull full thread');
+      } finally {
+        setIsPullingInboxContext(false);
+      }
+    },
+    [attachedInboxThread?.id, gmailUserEmail, showToast]
+  );
+
+  const handleToggleCacheInboxThread = useCallback(
+    async (thread: InboxThreadRecord) => {
+      const alreadyCached = cachedInboxThreads.some((t) => t.id === thread.id);
+      if (alreadyCached) {
+        const next = await removeCachedInboxThread(thread.id);
+        setCachedInboxThreads(next);
+        if (selectedInboxThread?.id === thread.id) {
+          setSelectedInboxThread({ ...thread, cached: false });
+        }
+        if (attachedInboxThread?.id === thread.id) {
+          setAttachedInboxThread(null);
+        }
+        showToast('Removed thread from selective local cache');
+        return;
+      }
+
+      if (thread.source === 'gmail' && !thread.fullContextLoaded) {
+        const token = getGmailAccessToken();
+        if (token) {
+          await handlePullFullInboxContext(thread);
+          return;
+        }
+      }
+
+      const next = await saveSelectedInboxThread({ ...thread, cached: true });
+      setCachedInboxThreads(next);
+      if (selectedInboxThread?.id === thread.id) {
+        setSelectedInboxThread({ ...thread, cached: true });
+      }
+      showToast('Pinned thread to selective local cache');
+    },
+    [
+      attachedInboxThread?.id,
+      cachedInboxThreads,
+      handlePullFullInboxContext,
+      selectedInboxThread?.id,
+      showToast,
+    ]
+  );
+
+  const handleSelectInboxThread = useCallback(
+    (thread: InboxThreadRecord) => {
+      setActiveSurface('none');
+      setActiveFieldTool(null);
+      const cachedMatch = cachedInboxThreads.find((t) => t.id === thread.id);
+      setSelectedInboxThread(cachedMatch ?? thread);
+    },
+    [cachedInboxThreads]
+  );
+
+  const handleCaptureManualInboxMessage = useCallback(
+    async (input: {
+      source: Extract<InboxSource, 'whatsapp' | 'android_notification'>;
+      sender: string;
+      body: string;
+      phone?: string;
+    }) => {
+      const slug = input.sender.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'contact';
+      const id = `${input.source}:${slug}`;
+      const now = Date.now();
+      const existing = cachedInboxThreads.find((t) => t.id === id);
+      const msg = {
+        id: `cap-${now}`,
+        threadId: id,
+        sender: input.sender,
+        senderAddress: input.phone,
+        direction: 'incoming' as const,
+        body: input.body,
+        ts: now,
+      };
+      const base: InboxThreadRecord = existing ?? {
+        id,
+        source: input.source,
+        externalId: slug,
+        title: input.sender,
+        sender: input.sender,
+        senderAddress: input.phone,
+        snippet: input.body.slice(0, 140),
+        unread: true,
+        cached: true,
+        fullContextLoaded: true,
+        updatedAt: now,
+        messages: [],
+      };
+      const updated = await appendMessageToCachedThread(
+        { ...base, senderAddress: input.phone || base.senderAddress },
+        msg
+      );
+      setCachedInboxThreads(updated);
+      const saved = updated.find((t) => t.id === id) ?? null;
+      if (saved) setSelectedInboxThread(saved);
+      showToast(`Cached ${input.source === 'whatsapp' ? 'WhatsApp' : 'Android'} message from ${input.sender}`);
+    },
+    [cachedInboxThreads, showToast]
+  );
+
+  const handleAppendManualInboxMessage = useCallback(
+    async (thread: InboxThreadRecord, body: string) => {
+      const now = Date.now();
+      const updated = await appendMessageToCachedThread(thread, {
+        id: `cap-${now}`,
+        threadId: thread.id,
+        sender: thread.sender,
+        senderAddress: thread.senderAddress,
+        direction: 'incoming',
+        body,
+        ts: now,
+      });
+      setCachedInboxThreads(updated);
+      const saved = updated.find((t) => t.id === thread.id) ?? null;
+      if (saved) {
+        setSelectedInboxThread(saved);
+        if (attachedInboxThread?.id === saved.id) setAttachedInboxThread(saved);
+      }
+      showToast('Appended message to local thread cache');
+    },
+    [attachedInboxThread?.id, showToast]
+  );
+
+  const handleChatAboutInboxThread = useCallback(
+    async (thread: InboxThreadRecord) => {
+      let readyThread = thread;
+      if (thread.source === 'gmail' && !thread.fullContextLoaded) {
+        const token = getGmailAccessToken();
+        if (token) {
+          try {
+            setIsPullingInboxContext(true);
+            readyThread = await fetchFullGmailThread(token, thread.externalId, gmailUserEmail);
+          } catch {
+            // Fall back to metadata preview if pull fails
+          } finally {
+            setIsPullingInboxContext(false);
+          }
+        }
+      }
+      const updatedCache = await saveSelectedInboxThread({ ...readyThread, unread: false });
+      setCachedInboxThreads(updatedCache);
+      const saved = updatedCache.find((t) => t.id === readyThread.id) ?? readyThread;
+      setAttachedInboxThread(saved);
+      setSelectedInboxThread(null);
+      setMainView('chat');
+      const prompt =
+        saved.source === 'gmail'
+          ? `Review this Gmail thread "${saved.title}" from ${saved.sender} (attached in inbox context). Summarize the key points and draft 3 concise reply options.`
+          : `Review this ${saved.source === 'whatsapp' ? 'WhatsApp' : 'notification'} conversation with ${saved.sender} (attached in inbox context). Summarize what they need and suggest 3 natural short replies.`;
+      void sendMessageToThread(activeThread.id, prompt, [], saved);
+    },
+    [activeThread.id, gmailUserEmail, sendMessageToThread]
+  );
+
+  const handleAttachInboxContextOnly = useCallback(
+    async (thread: InboxThreadRecord) => {
+      const updatedCache = await saveSelectedInboxThread({ ...thread, unread: false });
+      setCachedInboxThreads(updatedCache);
+      const saved = updatedCache.find((t) => t.id === thread.id) ?? thread;
+      setAttachedInboxThread(saved);
+      setSelectedInboxThread(null);
+      setMainView('chat');
+      showToast(`Attached ${saved.sender} thread context to chat`);
+    },
+    [showToast]
+  );
+
+  const handleConfirmSendInboxReply = useCallback(
+    async (
+      thread: InboxThreadRecord,
+      replyText: string,
+      recipientOverride?: string
+    ): Promise<boolean> => {
+      setIsSendingInboxReply(true);
+      try {
+        if (thread.source === 'gmail') {
+          const token = getGmailAccessToken();
+          if (!token) {
+            setGmailConnected(false);
+            showToast('Sign in with Google again to send this email');
+            return false;
+          }
+          const latestMsg = thread.messages[thread.messages.length - 1];
+          const toAddress = recipientOverride || thread.senderAddress || '';
+          const sent = await sendGmailReply(token, {
+            gmailThreadId: thread.externalId,
+            toAddress,
+            subject: thread.subject || thread.title,
+            bodyText: replyText,
+            inReplyTo: latestMsg?.rfcMessageId,
+            references: latestMsg?.references,
+          });
+          const updatedCache = await appendMessageToCachedThread(thread, {
+            id: sent.id,
+            threadId: thread.id,
+            sender: gmailUserEmail || 'You',
+            senderAddress: gmailUserEmail || undefined,
+            direction: 'outgoing',
+            body: replyText,
+            ts: Date.now(),
+          });
+          setCachedInboxThreads(updatedCache);
+          const saved = updatedCache.find((t) => t.id === thread.id) ?? null;
+          if (saved) {
+            setSelectedInboxThread(saved);
+            if (attachedInboxThread?.id === saved.id) setAttachedInboxThread(saved);
+          }
+          showToast(`Sent Gmail reply to ${toAddress}`);
+          return true;
+        }
+
+        // WhatsApp / Android Notification reply path
+        const nativeRes = await sendNativeDirectReply(thread.notificationKey, replyText);
+        if (!nativeRes.ok) {
+          try {
+            await navigator.clipboard.writeText(replyText);
+          } catch {
+            // ignore clipboard fallback
+          }
+        }
+        const updatedCache = await appendMessageToCachedThread(
+          { ...thread, senderAddress: recipientOverride || thread.senderAddress },
+          {
+            id: `out-${Date.now()}`,
+            threadId: thread.id,
+            sender: 'You',
+            direction: 'outgoing',
+            body: replyText,
+            ts: Date.now(),
+          }
+        );
+        setCachedInboxThreads(updatedCache);
+        const saved = updatedCache.find((t) => t.id === thread.id) ?? null;
+        if (saved) {
+          setSelectedInboxThread(saved);
+          if (attachedInboxThread?.id === saved.id) setAttachedInboxThread(saved);
+        }
+        showToast(nativeRes.ok ? nativeRes.message : 'Reply cached locally & ready in WhatsApp');
+        return true;
+      } catch (err) {
+        if (err instanceof GmailAuthExpiredError) {
+          clearGmailAccessToken();
+          setGmailConnected(false);
+          setGmailError(err.message);
+        }
+        showToast(err instanceof Error ? err.message : 'Failed to send reply');
+        return false;
+      } finally {
+        setIsSendingInboxReply(false);
+      }
+    },
+    [attachedInboxThread?.id, gmailUserEmail, showToast]
+  );
+
+  const handleWipeInboxCache = useCallback(async () => {
+    await wipeInboxCache();
+    setCachedInboxThreads([]);
+    setAttachedInboxThread(null);
+    setSelectedInboxThread(null);
+    showToast('Cleared selective local inbox cache');
+  }, [showToast]);
+
+  const universalInboxProps: UniversalInboxProps = useMemo(
+    () => ({
+      cachedThreads: cachedInboxThreads,
+      gmailThreads,
+      cacheStats: getInboxCacheStats(cachedInboxThreads),
+      gmailConnected,
+      gmailUserEmail,
+      gmailLoading,
+      gmailSigningIn,
+      gmailError,
+      onSignInGmail: () => void handleSignInGmail(),
+      onSignOutGmail: () => void handleSignOutGmail(),
+      onRefreshGmail: () => void handleRefreshGmail(),
+      onSelectThread: handleSelectInboxThread,
+      onToggleCacheThread: (t) => void handleToggleCacheInboxThread(t),
+      onCaptureManualMessage: (input) => void handleCaptureManualInboxMessage(input),
+      onWipeInboxCache: () => void handleWipeInboxCache(),
+    }),
+    [
+      cachedInboxThreads,
+      gmailThreads,
+      gmailConnected,
+      gmailUserEmail,
+      gmailLoading,
+      gmailSigningIn,
+      gmailError,
+      handleSignInGmail,
+      handleSignOutGmail,
+      handleRefreshGmail,
+      handleSelectInboxThread,
+      handleToggleCacheInboxThread,
+      handleCaptureManualInboxMessage,
+      handleWipeInboxCache,
+    ]
+  );
+
+  const latestAssistantReply = useMemo(() => {
+    const msgs = activeThread?.messages ?? [];
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'assistant' && !msgs[i].isError && msgs[i].content.trim()) {
+        return msgs[i].content.trim();
+      }
+    }
+    return undefined;
+  }, [activeThread?.messages]);
+
   // Android-safe thumb swipe zones (12px..80px inset avoids fighting OS back gesture)
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     const touch = e.touches[0];
@@ -1324,6 +1865,7 @@ export default function App() {
               onOpenSettingsDrawer={() => openSurface('right_settings')}
               onOpenQuickInvoke={() => openSurface('quick_invoke_overlay')}
               onOpenFieldTool={openFieldTool}
+              universalInbox={universalInboxProps}
               onSubmitPrompt={(text, attachments) => handleNewThread(text, attachments)}
               onBannerError={(err) => setBannerError(err)}
               onToast={showToast}
@@ -1352,6 +1894,15 @@ export default function App() {
               onOpenConnectors={() => openSurface('right_settings', 'connectors')}
               onOpenQuickInvoke={() => openSurface('quick_invoke_overlay')}
               onOpenFieldTool={openFieldTool}
+              universalInbox={universalInboxProps}
+              attachedInboxThread={attachedInboxThread}
+              onOpenAttachedInboxThread={() => {
+                if (attachedInboxThread) setSelectedInboxThread(attachedInboxThread);
+              }}
+              onDetachInboxThread={() => {
+                setAttachedInboxThread(null);
+                showToast('Detached inbox context from chat');
+              }}
               onSendMessage={(text, attachments) =>
                 void sendMessageToThread(activeThread.id, text, attachments)
               }
@@ -1522,6 +2073,22 @@ export default function App() {
           onClose={closeFieldTool}
           onSendToChat={handleFieldToolSendToChat}
           onSaveToArtifacts={handleSaveOcrToArtifacts}
+          onToast={showToast}
+        />
+
+        {/* Universal Inbox Selected Thread Sheet (WhatsApp / Gmail / Android Share) */}
+        <InboxThreadSheet
+          thread={selectedInboxThread}
+          isPullingContext={isPullingInboxContext}
+          isSendingReply={isSendingInboxReply}
+          latestAssistantReply={latestAssistantReply}
+          onClose={() => setSelectedInboxThread(null)}
+          onPullFullContext={handlePullFullInboxContext}
+          onToggleCache={handleToggleCacheInboxThread}
+          onChatAboutThread={(t) => void handleChatAboutInboxThread(t)}
+          onAttachContextOnly={(t) => void handleAttachInboxContextOnly(t)}
+          onAppendManualMessage={handleAppendManualInboxMessage}
+          onConfirmSendReply={handleConfirmSendInboxReply}
           onToast={showToast}
         />
 
