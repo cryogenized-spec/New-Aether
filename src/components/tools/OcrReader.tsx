@@ -135,7 +135,10 @@ export function OcrReader({
       const tesseract = await import('tesseract.js');
       setOcrStatus('Initializing language worker...');
       const ocrBase = new URL('/ocr/', window.location.origin).href;
-      const languageResponse = await fetch(ocrBase + 'eng.traineddata.gz', { signal: AbortSignal.timeout(15000) });
+      // AAPT automatically expands .gz assets in the APK; the PWA keeps the compressed file.
+      const native = Boolean(window.AetherNative?.isNativeApk?.());
+      let languageResponse = await fetch(ocrBase + (native ? 'eng.traineddata' : 'eng.traineddata.gz'), { signal: AbortSignal.timeout(15000) });
+      if (!languageResponse.ok) languageResponse = await fetch(ocrBase + (native ? 'eng.traineddata.gz' : 'eng.traineddata'), { signal: AbortSignal.timeout(15000) });
       if (!languageResponse.ok) throw new Error('Bundled OCR language data unavailable: HTTP ' + languageResponse.status);
       const language = new Uint8Array(await languageResponse.arrayBuffer());
       if (language.byteLength < 100000) throw new Error('Bundled OCR language data is incomplete');
