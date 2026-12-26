@@ -11,6 +11,15 @@ for (const [source, name] of [
   ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'tesseract-core-lstm.wasm.js'],
   ['node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'eng.traineddata.gz'],
 ]) await copyFile(source, 'dist/ocr/' + name);
+// Tesseract.js 7.0.0 initializes custom Lang objects with l.data instead of l.code.
+// Correct the exact upstream worker expression so locally provided bytes initialize "eng".
+const workerFile = 'dist/ocr/worker.min.js';
+const workerText = await readFile(workerFile, 'utf8');
+const wrongLanguage = 'return"string"==typeof t?t:t.data})).join("+"),c="initializing api"';
+const rightLanguage = 'return"string"==typeof t?t:t.code})).join("+"),c="initializing api"';
+if (workerText.split(wrongLanguage).length !== 2) throw new Error('OCR worker version changed; review custom-language compatibility patch');
+await writeFile(workerFile, workerText.replace(wrongLanguage, rightLanguage));
+
 const entries = {};
 for (const f of (await files('dist')).sort()) {
   if (f.endsWith('/sw.js') || f.endsWith('.map') || f.endsWith('/_headers')) continue;
