@@ -135,20 +135,39 @@ export function OcrReader({
       const tesseract = await import('tesseract.js');
       setOcrStatus('Initializing language worker...');
       const ocrBase = new URL('/ocr/', window.location.origin).href;
-      worker = await tesseract.createWorker('eng', 1, {
+      const languageResponse = await fetch(ocrBase + 'eng.traineddata.gz', { signal: AbortSignal.timeout(15000) });
+      if (!languageResponse.ok) throw new Error('Bundled OCR language data unavailable: HTTP ' + languageResponse.status);
+      const language = new Uint8Array(await languageResponse.arrayBuffer());
+      if (language.byteLength < 100000) throw new Error('Bundled OCR language data is incomplete');
+
+      // Pass bytes into the worker rather than relying on WebView worker fetch or IndexedDB.
+      // Some Android WebViews stall on cache access or worker asset fetches.
+      let initializationRejected = false;
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      let rejectInitialization: (error: Error) => void = () => {};
+      const initializationFailure = new Promise<never>((_, reject) => {
+        rejectInitialization = reject;
+        timeoutId = setTimeout(() => reject(new Error('OCR initialization timed out; close the tool and retry.')), 30000);
+      });
+      const startup = tesseract.createWorker([{code:'eng',data:language}], 1, {
         workerPath: ocrBase + 'worker.min.js',
         corePath: ocrBase + 'tesseract-core-lstm.wasm.js',
         langPath: ocrBase,
         workerBlobURL: false,
+        cacheMethod: 'none',
+        errorHandler: (error: unknown) => rejectInitialization(new Error(String(error))),
         logger: (m: { status?: string; progress?: number }) => {
-          if (m.status) {
-            setOcrStatus(m.status);
-          }
-          if (typeof m.progress === 'number') {
-            setOcrProgress(Math.max(8, Math.round(m.progress * 100)));
-          }
+          if (initializationRejected) return;
+          if (m.status) setOcrStatus(m.status);
+          if (typeof m.progress === 'number') setOcrProgress(Math.max(8, Math.round(m.progress * 100)));
         },
+      }).then(async (readyWorker) => {
+        if (initializationRejected) await readyWorker.terminate();
+        return readyWorker;
       });
+      try { worker = await Promise.race([startup, initializationFailure]); }
+      catch (err) { initializationRejected = true; throw err; }
+      finally { if (timeoutId) clearTimeout(timeoutId); }
 
       const img = new Image();
       img.src = imagePreviewUrl;
