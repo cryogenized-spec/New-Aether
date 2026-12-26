@@ -7,7 +7,7 @@ export type ActiveSurface =
   | 'quick_inference'
   | 'quick_invoke_overlay';
 
-export type MainView = 'home' | 'chat' | 'projects';
+export type MainView = 'home' | 'chat' | 'projects' | 'workspace';
 
 export type FieldToolId = 'bubble_level' | 'ocr_reader' | 'qr_scanner';
 
@@ -31,7 +31,7 @@ export type BackdropPreset =
   | 'deep-indigo'
   | 'custom';
 
-export type ArtifactCategory = 'all' | 'image' | 'gif' | 'doc' | 'data' | 'script';
+export type ArtifactCategory = 'all' | 'image' | 'gif' | 'doc' | 'data' | 'script' | 'audio' | 'file';
 
 export interface ToolChip {
   id: string;
@@ -93,6 +93,9 @@ export interface ProjectConfig {
   defaultMcpIds: string[];
   pythonEnabled: boolean;
   androidToolIds: string[];
+  description?: string;
+  inferenceOverride?: InferenceSelection;
+  useMemory?: boolean;
 }
 
 export interface McpServerConfig {
@@ -128,6 +131,8 @@ export interface ArtifactItem {
   subtitle: string;
   previewContent: string;
   mimeType: string;
+  blobStored?: boolean;
+  size?: number;
 }
 
 export interface ProviderConfig {
@@ -163,3 +168,8 @@ export interface InlineBannerState {
   message: string;
   provider?: VendorId;
 }
+
+export type WorkspacePage = 'project' | 'artifacts' | 'saved' | 'memory';
+export interface SavedMessage { id: string; threadId: string; projectId: string; messageId: string; content: string; role: ChatMessage['role']; collection: string; createdAt: string }
+export interface MemoryEntry { id: string; projectId: string | null; text: string; enabled: boolean }
+export interface MemoryPreferences { enabled: boolean; includeGlobal: boolean }

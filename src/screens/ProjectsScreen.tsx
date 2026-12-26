@@ -1,3 +1,4 @@
+import { InferenceOverride } from './WorkspaceScreen';
 import { useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { ToggleSwitch } from '../components/ToggleSwitch';
@@ -28,6 +29,9 @@ export function ProjectsScreen({
   onOpenThread,
 }: ProjectsScreenProps) {
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0];
+  const [draftOverride,setDraftOverride]=useState(activeProject.inferenceOverride);
+  const [draftMemory,setDraftMemory]=useState(activeProject.useMemory!==false);
+  const [draftDescription,setDraftDescription]=useState(activeProject.description??"");
   const [draftName, setDraftName] = useState(activeProject.name);
   const [draftIcon, setDraftIcon] = useState(activeProject.icon);
   const [draftPrompt, setDraftPrompt] = useState(activeProject.systemPrompt);
@@ -37,6 +41,7 @@ export function ProjectsScreen({
   const [editingIcon, setEditingIcon] = useState(false);
 
   useEffect(() => {
+    setDraftOverride(activeProject.inferenceOverride);setDraftMemory(activeProject.useMemory!==false);setDraftDescription(activeProject.description??"");
     setDraftName(activeProject.name);
     setDraftIcon(activeProject.icon);
     setDraftPrompt(activeProject.systemPrompt);
@@ -59,6 +64,7 @@ export function ProjectsScreen({
       name: draftName.trim() || activeProject.name,
       icon: draftIcon,
       systemPrompt: draftPrompt,
+      inferenceOverride:draftOverride,useMemory:draftMemory,description:draftDescription,
       defaultMcpIds: draftMcpIds,
       pythonEnabled: draftPython,
       androidToolIds: draftAndroidIds,
@@ -163,6 +169,7 @@ export function ProjectsScreen({
           </section>
 
           {/* Contained System Prompt Editor */}
+          <section className="rounded-md border border-outline-variant/60 bg-surface/75 p-3 flex flex-col gap-3"><label>Description<input className="w-full min-h-[44px] bg-surface-container-lowest border border-outline-variant rounded-md px-3" value={draftDescription} onChange={e=>setDraftDescription(e.target.value)}/></label><InferenceOverride value={draftOverride} onChange={setDraftOverride}/><label className="flex items-center gap-2"><input type="checkbox" checked={draftMemory} onChange={e=>setDraftMemory(e.target.checked)}/> Allow relevant memory in chat</label></section>
           <section className="p-gutter-md rounded-md bg-surface/75 backdrop-blur-xl border border-outline-variant/60 flex flex-col gap-gutter-sm aether-glass">
             <header className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 min-w-0">

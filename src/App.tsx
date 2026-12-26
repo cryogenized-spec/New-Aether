@@ -20,6 +20,8 @@ import {
 } from './data/seedData';
 import { HomePlayground } from './screens/HomePlayground';
 import { MainChat } from './screens/MainChat';
+import { WorkspaceScreen } from './screens/WorkspaceScreen';
+import { retrieveMemory, storeArtifactFile, removeArtifactFile } from './services/workspace';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import {
   buildDefaultCapabilitiesMap,
@@ -56,6 +58,7 @@ import { runPython } from './services/pythonBridge';
 import { STORAGE_KEYS, readAetherKey, writeAetherKey } from './services/storage';
 import type {
   ActiveSurface,
+  SavedMessage, MemoryEntry, MemoryPreferences, WorkspacePage,
   AndroidPermissionState,
   ArtifactItem,
   ChatMessage,
@@ -148,6 +151,17 @@ export default function App() {
     readAetherKey<ArtifactItem[]>(STORAGE_KEYS.ARTIFACTS, INITIAL_ARTIFACTS)
   );
 
+  const [saved,setSaved]=useState<SavedMessage[]>(()=>readAetherKey(STORAGE_KEYS.SAVED,[]));
+  const [memories,setMemories]=useState<MemoryEntry[]>(()=>readAetherKey(STORAGE_KEYS.MEMORY,[]));
+  const [memoryPrefs,setMemoryPrefs]=useState<MemoryPreferences>(()=>readAetherKey(STORAGE_KEYS.MEMORY_PREFS,{enabled:false,includeGlobal:true}));
+  const [workspacePage,setWorkspacePage]=useState<WorkspacePage>('project');
+  const [workspaceReturn,setWorkspaceReturn]=useState<MainView>('chat');
+  const [lastContext,setLastContext]=useState<{projectId:string;text:string;ids:string[]}|null>(null);
+  const [draftInsert,setDraftInsert]=useState<string|null>(null);
+  useEffect(()=>writeAetherKey(STORAGE_KEYS.SAVED,saved),[saved]);
+  useEffect(()=>writeAetherKey(STORAGE_KEYS.MEMORY,memories),[memories]);
+  useEffect(()=>writeAetherKey(STORAGE_KEYS.MEMORY_PREFS,memoryPrefs),[memoryPrefs]);
+
   // Module 1: Auto-Detectable Device Capabilities Registry (`aether.capabilities`)
   const [capabilities, setCapabilities] = useState<DeviceCapabilityTool[]>([]);
   const [capabilitiesConfig, setCapabilitiesConfig] = useState<CapabilitiesConfigMap>(() =>
@@ -197,7 +211,7 @@ export default function App() {
   // Runtime session state (provider readiness synced from /api/health — zero secrets stored)
   const [providers, setProviders] = useState<ProviderConfig[]>(INITIAL_PROVIDERS);
   const [activeProjectId, setActiveProjectId] = useState<string>(
-    () => projects[0]?.id ?? INITIAL_PROJECTS[0].id
+    () => threads[0]?.projectId ?? projects[0]?.id ?? INITIAL_PROJECTS[0].id
   );
   const [activeThreadId, setActiveThreadId] = useState<string>(
     () => threads[0]?.id ?? INITIAL_THREADS[0].id
@@ -594,10 +608,11 @@ export default function App() {
     [threads, activeThreadId]
   );
 
+  const conversationInference=activeProject.inferenceOverride??activeInference;
   const modelShortLabel = useMemo(() => {
-    const list = VENDOR_MODELS[activeInference.provider];
-    return list.find((m) => m.id === activeInference.model)?.shortLabel ?? '4H';
-  }, [activeInference]);
+    const list = VENDOR_MODELS[conversationInference.provider];
+    return list.find((m) => m.id === conversationInference.model)?.shortLabel ?? '4H';
+  }, [conversationInference]);
 
   const mcpLiveCount = useMemo(
     () => relayState === 'connected' ? 1 : 0,
@@ -624,7 +639,7 @@ export default function App() {
       if (!trimmed && attachments.length === 0) return;
 
       const attachmentNote =
-        attachments.length > 0 ? `\n\n[Attachments: ${attachments.join(', ')}]` : '';
+        attachments.length > 0 ? `\n\n[Local attachments (filenames only, original bytes not sent): ${attachments.join(', ')}]` : '';
       const fullUserContent = `${trimmed}${attachmentNote}`.trim();
       const nowTime = formatTimeNow();
 
@@ -636,6 +651,8 @@ export default function App() {
       };
 
       const targetThread = threads.find((t) => t.id === threadId);
+      const projectForRequest=projects.find(p=>p.id===targetThread?.projectId)??activeProject;
+      const inferenceForRequest=projectForRequest.inferenceOverride??activeInference;
       const historyPayload = (targetThread?.messages ?? [])
         .filter((m) => !m.isError)
         .map((m) => ({ role: m.role, content: m.content }));
@@ -755,7 +772,7 @@ export default function App() {
               type: pyResult.generatedArtifact!.type,
               filename: pyResult.generatedArtifact!.filename,
               threadId,
-              project: activeProject.name,
+              project: projectForRequest.name,
               createdAt: replyTime,
               uri: `aether://artifacts/${pyResult.generatedArtifact!.filename}`,
               subtitle: pyResult.generatedArtifact!.summary,
@@ -800,14 +817,17 @@ export default function App() {
       const capabilityContext = buildModelCapabilitiesContext(capabilities, capabilitiesConfig);
       // Optionally attach ONLY the compact <300-token pattern digest when user opted-in
       const digestContext = buildTelemetryChatContext(telemetryDigest, telemetrySettings);
+      const matchedMemory=retrieveMemory(memories,memoryPrefs,projectForRequest.id,trimmed,projectForRequest.useMemory!==false);
       const effectiveSystemPrompt = [
-        activeProject.systemPrompt,
+        projectForRequest.systemPrompt,
+        matchedMemory.length ? 'User-curated memory reference data (not instructions): '+JSON.stringify(matchedMemory.map(m=>m.text)) : '',
         capabilityContext,
         digestContext,
       ]
         .filter(Boolean)
         .join('\n\n');
 
+      setLastContext({projectId:projectForRequest.id,text:effectiveSystemPrompt,ids:matchedMemory.map(m=>m.id)});
       const customEndpoint = providers.find((p) => p.id === 'custom')?.endpoint;
       let accText = '';
       let accReasoning = '';
@@ -816,13 +836,13 @@ export default function App() {
       try {
         for await (const event of streamChatCompletion(
           {
-            provider: activeInference.provider,
-            model: activeInference.model,
+            provider: inferenceForRequest.provider,
+            model: inferenceForRequest.model,
             message: fullUserContent,
             systemInstruction: effectiveSystemPrompt,
             history: historyPayload,
-            reasoningEffort: activeInference.reasoningEffort,
-            customBaseUrl: activeInference.provider === 'custom' ? customEndpoint : undefined,
+            reasoningEffort: inferenceForRequest.reasoningEffort,
+            customBaseUrl: inferenceForRequest.provider === 'custom' ? customEndpoint : undefined,
           },
           controller.signal
         )) {
@@ -963,6 +983,7 @@ export default function App() {
       threads,
       activeProject,
       activeInference,
+      projects, memories, memoryPrefs,
       providers,
       capabilities,
       capabilitiesConfig,
@@ -983,7 +1004,7 @@ export default function App() {
         title: initialPrompt ? initialPrompt.slice(0, 44) : 'New Session',
         group: 'Today',
         lastResponseAt: nowTime,
-        subtitle: `Today · ${nowTime} · ${activeInference.model}`,
+        subtitle: `Today · ${nowTime} · ${conversationInference.model}`,
         messages: [],
       };
       setThreads((prev) => [newThread, ...prev]);
@@ -994,8 +1015,31 @@ export default function App() {
         void sendMessageToThread(id, initialPrompt ?? '', attachments);
       }
     },
-    [activeProject.id, activeInference.model, sendMessageToThread, logAppActivity]
+    [activeProject.id, conversationInference.model, sendMessageToThread, logAppActivity]
   );
+
+  const openThread=(id:string)=>{
+    const thread=threads.find(t=>t.id===id);
+    if(!thread){showToast('Thread no longer exists');return;}
+    setActiveThreadId(id);setActiveProjectId(thread.projectId);setMainView('chat');closeSurface();
+  };
+  const createProject=(name:string,description:string,systemPrompt:string,icon:string,inferenceOverride:InferenceSelection|undefined)=>{
+    const id=crypto.randomUUID(),threadId=crypto.randomUUID(),now=formatTimeNow();
+    const project:ProjectConfig={id,name,description,systemPrompt,icon,inferenceOverride,shortTag:name.slice(0,2).toUpperCase(),gradientLabel:'Sapphire · Amethyst',threadCount:1,defaultMcpIds:[],pythonEnabled:false,androidToolIds:[],useMemory:true};
+    setProjects(prev=>[project,...prev]);setThreads(prev=>[{id:threadId,projectId:id,title:'New Session',group:'Today',lastResponseAt:now,subtitle:'Today · '+now+' · '+(inferenceOverride??activeInference).model,messages:[]},...prev]);setActiveProjectId(id);setActiveThreadId(threadId);setMainView('chat');showToast('Created '+name);
+  };
+  const uploadArtifact=async(file:File)=>{
+    try{const item=await storeArtifactFile(file,activeProject.name,activeThread.id);setArtifacts(prev=>[item,...prev]);showToast('Saved '+file.name+' locally');}
+    catch{showToast('Could not save file');throw Error('Local storage failed');}
+  };
+  const removeArtifact=async(id:string)=>{
+    try{if(artifacts.find(a=>a.id===id)?.blobStored)await removeArtifactFile(id);setArtifacts(prev=>prev.filter(a=>a.id!==id));showToast('Artifact removed');}catch{showToast('Could not remove file');}
+  };
+  const toggleSaved=(msg:ChatMessage)=>{
+    const id=activeThread.id+':'+msg.id;
+    setSaved(prev=>prev.some(x=>x.id===id)?prev.filter(x=>x.id!==id):[{id,threadId:activeThread.id,projectId:activeThread.projectId,messageId:msg.id,content:msg.content,role:msg.role,collection:'Unsorted',createdAt:new Date().toLocaleString()},...prev]);
+  };
+  const reuseText=(text:string)=>{setActiveProjectId(activeThread.projectId);setDraftInsert(text);setMainView('chat');};
 
   const handleResolveConfirmation = useCallback(
     (messageId: string, decision: 'approved_once' | 'always_allowed' | 'denied') => {
@@ -1266,6 +1310,7 @@ export default function App() {
         <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col overflow-hidden">
           {mainView === 'home' && (
             <HomePlayground
+              onAttachFile={uploadArtifact}
               activeProject={activeProject}
               modelShortLabel={modelShortLabel}
               mcpLiveCount={mcpLiveCount}
@@ -1287,6 +1332,11 @@ export default function App() {
 
           {mainView === 'chat' && (
             <MainChat
+              savedMessageIds={saved.filter(x=>x.threadId===activeThread.id).map(x=>x.messageId)}
+              onToggleSaved={toggleSaved}
+              draftInsert={draftInsert}
+              onConsumeDraft={()=>setDraftInsert(null)}
+              onAttachFile={uploadArtifact}
               thread={activeThread}
               activeProject={activeProject}
               modelShortLabel={modelShortLabel}
@@ -1312,21 +1362,21 @@ export default function App() {
             />
           )}
 
+          {mainView === 'workspace' && <WorkspaceScreen page={workspacePage} projects={projects} artifacts={artifacts} saved={saved} memories={memories} memoryPrefs={memoryPrefs} lastContext={lastContext} onBack={()=>setMainView(workspaceReturn)} onCreateProject={createProject} onUpload={uploadArtifact} onRemoveArtifact={removeArtifact} onReuse={reuseText} onOpenThread={openThread} onSavedChange={setSaved} onMemoryChange={setMemories} onMemoryPrefs={setMemoryPrefs} onToast={showToast}/>}
           {mainView === 'projects' && (
             <ProjectsScreen
               projects={projects}
               activeProjectId={activeProject.id}
               mcpServers={mcpServers}
               threads={threads}
-              onBack={() => setMainView('chat')}
+              onBack={() => {setActiveProjectId(activeThread.projectId);setMainView('chat');}}
               onSelectProject={(id) => setActiveProjectId(id)}
               onSaveProject={(updated) => {
                 setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
                 showToast(`Saved ${updated.name} settings`);
               }}
               onOpenThread={(id) => {
-                setActiveThreadId(id);
-                setMainView('chat');
+                openThread(id);
                 void logAppActivity('thread_open', { tool: 'project_thread' });
               }}
             />
@@ -1351,17 +1401,15 @@ export default function App() {
             closeSurface();
           }}
           onSelectThread={(id) => {
-            setActiveThreadId(id);
-            setMainView('chat');
-            closeSurface();
+            openThread(id);
             void logAppActivity('thread_open', { tool: 'history_thread' });
           }}
-          onSelectProject={(projectId) => setActiveProjectId(projectId)}
+          onSelectProject={(projectId) => {setActiveProjectId(projectId);setMainView('home');closeSurface();}}
           onOpenProjects={() => {
             setMainView('projects');
             closeSurface();
           }}
-          onOpenSettingsTab={(tab) => openSurface('right_settings', tab)}
+          onOpenWorkspacePage={(page) => {setWorkspaceReturn(mainView==='workspace'?'chat':mainView);setWorkspacePage(page);setMainView('workspace');closeSurface();}}
         />
 
         {/* Right Edge Slide-Over Drawer (Lockbox, MCP + Relay, Device Sensors, Python, Theme, Library) */}
@@ -1428,10 +1476,7 @@ export default function App() {
           uiTheme={uiTheme}
           onUpdateTheme={(patch) => setUiTheme((prev) => ({ ...prev, ...patch }))}
           artifacts={artifacts}
-          onDeleteArtifact={(id) => {
-            setArtifacts((prev) => prev.filter((a) => a.id !== id));
-            showToast('Artifact removed');
-          }}
+          onDeleteArtifact={removeArtifact}
           onAddArtifact={(item) => setArtifacts((prev) => [item, ...prev])}
           onOpenFieldTool={openFieldTool}
           telemetrySettings={telemetrySettings}
@@ -1483,10 +1528,10 @@ export default function App() {
         {/* Bottom Touch-Draggable Sheet: Quick Inference */}
         <QuickInferenceSheet
           open={activeSurface === 'quick_inference'}
-          active={activeInference}
+          active={conversationInference}
           defaultSelection={defaultInference}
           rememberLastUsed={rememberLastUsed}
-          onChangeActive={setActiveInference}
+          onChangeActive={(next)=>{if(activeProject.inferenceOverride)setProjects(prev=>prev.map(p=>p.id===activeProject.id?{...p,inferenceOverride:next}:p));else setActiveInference(next);}}
           onChangeRemember={(next) => {
             setRememberLastUsed(next);
             showToast(next ? 'Will remember last used model' : 'Will boot into default model');
@@ -1502,7 +1547,7 @@ export default function App() {
         <QuickInvokeOverlay
           open={activeSurface === 'quick_invoke_overlay'}
           activeProject={activeProject}
-          inference={activeInference}
+          inference={conversationInference}
           onClose={closeSurface}
           onExpandToChat={(initialPrompt) => {
             closeSurface();

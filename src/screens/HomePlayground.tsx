@@ -6,6 +6,7 @@ import type { FieldToolId, InlineBannerState, ProjectConfig } from '../types';
 
 interface HomePlaygroundProps {
   activeProject: ProjectConfig;
+  onAttachFile:(file:File)=>Promise<void>;
   modelShortLabel: string;
   mcpLiveCount: number;
   shizukuArmed: boolean;
@@ -24,6 +25,7 @@ interface HomePlaygroundProps {
 }
 
 export function HomePlayground({
+  onAttachFile,
   activeProject,
   modelShortLabel,
   mcpLiveCount,
@@ -185,7 +187,7 @@ export function HomePlayground({
         onChange={setDraft}
         onSend={onSubmitPrompt}
         onSwipeUpComposer={onOpenInferenceSheet}
-        onAttach={(name) => onToast(`Attached ${name}`)}
+        onAttachFile={onAttachFile}
         onBannerError={onBannerError}
         onToast={onToast}
         pinned

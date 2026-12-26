@@ -11,6 +11,9 @@ export const STORAGE_KEYS = {
   PROJECTS: 'aether.projects',
   THREADS: 'aether.threads',
   ARTIFACTS: 'aether.artifacts',
+  SAVED: 'aether.saved',
+  MEMORY: 'aether.memory.entries',
+  MEMORY_PREFS: 'aether.memory.prefs',
 } as const;
 
 export function readAetherKey<T>(key: string, fallback: T): T {

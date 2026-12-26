@@ -17,6 +17,7 @@ interface ComposerBarProps {
   onSwipeUpComposer?: () => void;
   isStreaming?: boolean;
   placeholder?: string;
+  onAttachFile?: (file:File)=>Promise<void>;
   onAttach?: (name: string) => void;
   onBannerError?: (banner: InlineBannerState) => void;
   onToast?: (msg: string) => void;
@@ -32,6 +33,7 @@ export function ComposerBar({
   isStreaming = false,
   placeholder = 'Message Aether or /py ...',
   onAttach,
+  onAttachFile,
   onBannerError,
   onToast,
   pinned = false,
@@ -257,17 +259,18 @@ export function ComposerBar({
           ref={fileInputRef}
           type="file"
           className="hidden"
-          onChange={(e) => {
+          onChange={async (e) => {
             const file = e.target.files?.[0];
+            e.target.value = "";
+            setSheetOpen(false);
             if (file) {
+              try {await onAttachFile?.(file);} catch {return;}
               setAttachments((prev) => [
                 ...prev,
                 { id: `att-${Date.now()}`, name: file.name, kind: pendingKindRef.current },
               ]);
               onAttach?.(file.name);
             }
-            e.target.value = '';
-            setSheetOpen(false);
           }}
         />
 

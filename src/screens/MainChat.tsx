@@ -15,6 +15,7 @@ import type {
 
 interface MainChatProps {
   thread: ChatThread;
+  savedMessageIds:string[]; onToggleSaved:(msg:ChatMessage)=>void; draftInsert:string|null; onConsumeDraft:()=>void; onAttachFile:(file:File)=>Promise<void>;
   activeProject: ProjectConfig;
   modelShortLabel: string;
   mcpLiveCount: number;
@@ -360,6 +361,7 @@ function AssistantMessageBlock({
 }
 
 export function MainChat({
+  savedMessageIds,onToggleSaved,draftInsert,onConsumeDraft,onAttachFile,
   thread,
   activeProject,
   modelShortLabel,
@@ -382,6 +384,7 @@ export function MainChat({
   onToast,
 }: MainChatProps) {
   const [draft, setDraft] = useState('');
+  useEffect(()=>{if(draftInsert!==null){setDraft(prev=>prev?prev+'\n\n'+draftInsert:draftInsert);onConsumeDraft();}},[draftInsert,onConsumeDraft]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -487,8 +490,8 @@ export function MainChat({
             ))}
           </div>
 
-          {thread.messages.map((msg) =>
-            msg.role === 'user' ? (
+          {thread.messages.map((msg) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
+            {msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end max-w-full">
                 <div className="max-w-[88%] min-w-0 rounded-lg rounded-br-sm p-gutter-md bg-gradient-to-br from-cosmic-blue/45 via-surface/85 to-cosmic-indigo/45 border border-sapphire/50 backdrop-blur-md overflow-x-auto">
                   <MarkdownText text={msg.content} />
@@ -503,8 +506,9 @@ export function MainChat({
                 onOpenFieldTool={onOpenFieldTool}
                 onToast={onToast}
               />
-            )
-          )}
+            )}
+            {msg.content&&!msg.isError&&<button type="button" aria-label={savedMessageIds.includes(msg.id)?'Remove saved message':'Save message'} aria-pressed={savedMessageIds.includes(msg.id)} className={'min-h-[44px] min-w-[44px] self-end inline-flex items-center justify-center rounded-full '+(savedMessageIds.includes(msg.id)?'text-primary':'text-outline')} onClick={()=>onToggleSaved(msg)}><Icon name="bookmark" className="text-title-md"/></button>}
+          </div>)}
 
           {isStreaming && (
             <div className="flex items-center gap-gutter-sm text-on-surface-variant">
@@ -536,7 +540,7 @@ export function MainChat({
         onStopStreaming={onStopStreaming}
         onSwipeUpComposer={onOpenInferenceSheet}
         isStreaming={isStreaming}
-        onAttach={(name) => onToast(`Attached ${name}`)}
+        onAttachFile={onAttachFile}
         onBannerError={onBannerError}
         onToast={onToast}
         pinned

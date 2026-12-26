@@ -46,7 +46,7 @@ await check('Streaming request and response',async()=>{await page.locator('texta
 await check('Settings drawer and all 8 tabs',async()=>{await page.getByRole('button',{name:'Open right settings drawer'}).click();for(const label of ['Lockbox','MCP','Tools','Memory','Sensors','Python','Theme','Library']){await page.getByRole('tab',{name:label,exact:true}).click();await page.waitForTimeout(100);assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth),true);}});
 await check('Theme range controls',async()=>{await page.getByRole('tab',{name:'Theme',exact:true}).click();const ranges=page.locator('input[type=range]:visible');assert.ok(await ranges.count()>0);const range=ranges.first();const before=await range.inputValue();await range.focus();await range.press('ArrowRight');if(await range.inputValue()===before)await range.press('ArrowLeft');assert.notEqual(await range.inputValue(),before);});
 await check('Python does not simulate success',async()=>{await page.getByRole('tab',{name:'Python',exact:true}).click();await page.getByRole('button',{name:'Run',exact:true}).click();await page.getByText(/No Python runtime is installed/).waitFor();});
-console.log('SETTINGS BUTTONS',await page.locator('button:visible').evaluateAll(xs=>xs.map(x=>[x.getAttribute('aria-label'),x.innerText])));
+
 await check('Quick invoke context empty and editable',async()=>{
  await page.getByRole('button',{name:'Close right settings drawer',exact:true}).click();
  await page.getByRole('button',{name:'Open Quick-Invoke Overlay',exact:true}).click();
@@ -66,6 +66,48 @@ await check('Field tools open',async()=>{
    const close=dialog.getByRole('button',{name:/close/i}).last();
    await close.click();
  }
+});
+async function workspace(label){
+ await page.getByRole('button',{name:'Open left history drawer',exact:true}).click();
+ await page.getByRole('navigation',{name:'Workspace shortcuts'}).getByRole('button',{name:label,exact:true}).click();
+}
+async function back(){await page.getByRole('button',{name:'Back to workspace'}).click();}
+await check('Workspace project creation and scoped inference',async()=>{
+ await workspace('Project');
+ await page.getByRole('textbox',{name:'New project name'}).fill('QA Workspace');
+ await page.getByRole('textbox',{name:'New project system instructions'}).fill('QA scoped system instructions');
+ await page.getByLabel('Project provider').selectOption('openai');
+ await page.getByLabel('Project reasoning effort').selectOption('Low');
+ await page.getByRole('button',{name:'Create Project',exact:true}).click();
+ await page.getByRole('button',{name:/QA Workspace/}).waitFor();
+ await page.locator('textarea:visible').first().fill('QA project request');await page.getByRole('button',{name:'Send message',exact:true}).click();await page.getByText('QA mock response',{exact:true}).waitFor();
+ assert.equal(payload.provider,'openai');assert.equal(payload.reasoningEffort,'Low');assert.match(JSON.stringify(payload),/QA scoped system instructions/);
+});
+await check('Saved message, collection and text reuse',async()=>{
+ await page.getByRole('button',{name:'Save message',exact:true}).last().click();await workspace('Saved');
+ await page.getByText('QA mock response',{exact:true}).waitFor();await page.getByLabel('Saved collection',{exact:true}).fill('QA collection');
+ await page.getByRole('button',{name:'Insert in chat',exact:true}).click();
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('textarea')).some(el=>el.value.includes('QA mock response')));assert.match(await page.locator('textarea:visible').first().inputValue(),/QA mock response/);await page.locator('textarea:visible').first().fill('');
+});
+await check('Artifacts original bytes, preview, and draft reuse',async()=>{
+ await workspace('Artifacts');await page.getByLabel('Add local file').setInputFiles({name:'qa-original.txt',mimeType:'text/plain',buffer:Buffer.from('Artifact QA original file bytes')});
+ await page.getByRole('button',{name:'qa-original.txt',exact:true}).click();await page.getByText('Artifact QA original file bytes',{exact:true}).waitFor();
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download',exact:true}).first().click()]);
+ assert.equal(download.suggestedFilename(),'qa-original.txt');const stream=await download.createReadStream();const chunks=[];for await(const c of stream)chunks.push(c);assert.equal(Buffer.concat(chunks).toString(),'Artifact QA original file bytes');
+ await page.getByRole('button',{name:'Insert text in chat',exact:true}).first().click();await page.waitForFunction(()=>Array.from(document.querySelectorAll('textarea')).some(el=>el.value.includes('Artifact QA original file bytes')));assert.match(await page.locator('textarea:visible').first().inputValue(),/Artifact QA original file bytes/);await page.locator('textarea:visible').first().fill('');
+});
+await check('Opt-in scoped memory reaches mocked request',async()=>{
+ await workspace('Memory');await page.getByLabel('Enable relevant memory retrieval').check();
+ await page.getByLabel('Memory scope').selectOption({label:'QA Workspace'});
+ await page.getByLabel('Memory entry',{exact:true}).fill('Orchid project prefers green notes');await page.getByRole('button',{name:'Add memory',exact:true}).click();
+ await back();await page.locator('textarea:visible').first().fill('Orchid project status');await page.getByRole('button',{name:'Send message',exact:true}).click();await page.getByText('QA mock response',{exact:true}).last().waitFor();
+ assert.match(JSON.stringify(payload),/Orchid project prefers green notes/);
+ await workspace('Memory');await page.getByText(/1 memory matches/).waitFor();await back();
+});
+await check('Workspace items survive reload',async()=>{
+ await page.reload();await page.getByRole('button',{name:/QA Workspace/}).waitFor();await workspace('Saved');await page.getByLabel('Saved collection',{exact:true}).waitFor();assert.equal(await page.getByLabel('Saved collection',{exact:true}).inputValue(),'QA collection');await back();
+ await workspace('Artifacts');await page.getByRole('button',{name:'qa-original.txt',exact:true}).waitFor();await back();
+ await workspace('Memory');assert.equal(await page.getByLabel('Edit memory entry').inputValue(),'Orchid project prefers green notes');await back();
 });
 await check('Manifest and offline shell',async()=>{await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);const m=await page.evaluate(async()=>await (await fetch('/manifest.webmanifest')).json());assert.equal(m.display,'standalone');assert.equal(m.icons.length,2);await context.setOffline(true);await page.reload();await page.getByRole('button',{name:'Open right settings drawer'}).waitFor();await context.setOffline(false);});
 await check('No uncaught browser exceptions',async()=>assert.deepEqual(errors,[]));

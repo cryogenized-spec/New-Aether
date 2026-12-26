@@ -1,3 +1,4 @@
+import { downloadArtifact } from '../services/workspace';
 import { apiFetch, setAccessToken } from '../services/apiFetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ANDROID_TOOL_CATALOG, OVA_CORRIDOR_IMAGE } from '../data/seedData';
@@ -388,16 +389,7 @@ export function RightSettingsDrawer({
   };
 
   const handleDownloadArtifact = (item: ArtifactItem) => {
-    const blob = new Blob([item.previewContent], { type: item.mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = item.filename.endsWith('.py') ? item.filename : `${item.filename}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    onToast(`Downloaded ${item.filename}`);
+    void downloadArtifact(item).catch(()=>onToast('File unavailable'));
   };
 
   // Clamp bubble indicator offset to [-42, +42] percent for the live spirit level bar
