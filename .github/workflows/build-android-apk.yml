@@ -76,10 +76,10 @@ jobs:
           BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
         run: |
           if [ "$BUILD_TYPE" = "release" ]; then
-            gradle assembleRelease -PAETHER_BACKEND_URL="$INPUT_BACKEND_URL" --no-daemon
+            gradle assembleRelease -PAETHER_BACKEND_URL="$INPUT_BACKEND_URL" --no-daemon --stacktrace
             cp app/build/outputs/apk/release/app-release-unsigned.apk ../AetherDeck-Redmi15-4G-arm64-v8a.apk 2>/dev/null || cp app/build/outputs/apk/release/*.apk ../AetherDeck-Redmi15-4G-arm64-v8a.apk
           else
-            gradle assembleDebug -PAETHER_BACKEND_URL="$INPUT_BACKEND_URL" --no-daemon
+            gradle assembleDebug -PAETHER_BACKEND_URL="$INPUT_BACKEND_URL" --no-daemon --stacktrace
             cp app/build/outputs/apk/debug/app-debug.apk ../AetherDeck-Redmi15-4G-arm64-v8a.apk
           fi
 
