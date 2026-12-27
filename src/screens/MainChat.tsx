@@ -1,3 +1,4 @@
+import { copyDiagnostic, diagnosticJson } from '../services/diagnostics';
 import { useEffect, useRef, useState } from 'react';
 import { ComposerBar } from '../components/ComposerBar';
 import { SystemStatus } from '../components/SystemStatus';
@@ -173,6 +174,12 @@ function AssistantMessageBlock({
         />
       )}
 
+      {(message.reasoning || message.executionSteps?.length || message.requestSnapshot) && (
+        <button type="button" className="self-start min-h-[44px] inline-flex items-center gap-2 px-3 rounded-full border border-outline-variant/60 text-secondary font-mono text-mono-sm"
+          onClick={() => void copyDiagnostic(diagnosticJson({ request: message.requestSnapshot ?? 'Not retained for older messages', executionSteps: message.executionSteps, tools: message.tools, response: message.content, reasoning: message.reasoning, latencyMs: message.latencyMs, error: message.errorCode })).then(() => onToast('Diagnostic copied · may contain private chat content')).catch(() => onToast('Clipboard unavailable'))}>
+          <Icon name="content_copy" /> Copy trace
+        </button>
+      )}
       {/* Collapsible Reasoning Trace */}
       {message.reasoning && (
         <div className="flex flex-col gap-gutter-xs max-w-full">
@@ -469,9 +476,8 @@ export function MainChat({
         </div>
       </header>
 
-      {/* Scrollable Chat Thread */}
-      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4">
-        <div className="w-full flex flex-col gap-4 pb-4">
+      <section className="relative z-20 shrink-0 px-3.5 py-2 bg-surface/95">
+        <div className="w-full flex flex-col gap-2">
           {/* Expandable live status, retaining direct access to MCP settings */}
           <div className="flex flex-wrap items-start justify-between gap-2">
             <SystemStatus offline={isOffline} streaming={isStreaming} mcpCount={mcpLiveCount} />
@@ -556,6 +562,11 @@ export function MainChat({
             ))}
           </div>}
 
+        </div>
+      </section>
+      {/* Scrollable Chat Thread */}
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4">
+        <div className="w-full flex flex-col gap-4 pb-4">
           {thread.messages.map((msg) => <div key={msg.id} className="min-w-0 flex flex-col gap-1">
             {msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end max-w-full">

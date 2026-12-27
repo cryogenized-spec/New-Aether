@@ -153,6 +153,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   reasoning?: string;
+  requestSnapshot?: string;
   timestamp: string;
   tools?: ToolChip[];
   terminal?: TerminalBlock;

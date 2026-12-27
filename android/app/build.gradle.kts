@@ -16,8 +16,8 @@ android {
         applicationId = "com.aetherdeck.assistant"
         minSdk = 28
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.0.16-groq-key-reuse"
+        versionCode = 18
+        versionName = "1.0.17-diagnostics"
 
         // Lean single-architecture bundle strictly for Xiaomi Redmi 15 4G (Snapdragon 685, 64-bit arm64-v8a)
         ndk {

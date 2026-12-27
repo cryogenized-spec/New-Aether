@@ -41,6 +41,11 @@ export async function* streamChatCompletion(
     return;
   }
 
+  if (native?.isNativeApk?.() && ['nvidia','groq'].includes(req.provider)) {
+    yield {type:'error',code:'upstream',provider:req.provider,message:'Configure this provider in the Android device keychain (Lockbox). No desktop key fallback.'};
+    return;
+  }
+
   let response: Response;
   try {
     response = await apiFetch('/api/chat/stream', {
@@ -165,6 +170,7 @@ export async function transcribeAudioBlob(
     } finally { native.cancelGroqTranscription?.(job); }
   }
 
+  if (native?.isNativeApk?.()) throw new Error('Configure Groq Whisper in the Android Lockbox. No desktop key fallback.');
   const res = await apiFetch('/api/stt', {
     method: 'POST',
     signal,

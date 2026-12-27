@@ -1,3 +1,4 @@
+import { diagnosticJson } from './services/diagnostics';
 import {Icon} from "./components/Icon";
 import MotherBaseCockpit, {request as motherRequest} from './screens/MotherBaseCockpit';
 import {AgentRegistryPanel} from './components/AgentRegistryPanel';
@@ -231,7 +232,7 @@ export default function App() {
     readAetherKey<McpServerConfig[]>(STORAGE_KEYS.MCP_SERVERS, INITIAL_MCP_SERVERS).filter(s => !s.managedByMother && !['fs-bridge','home-lab-mesh','github-repo'].includes(s.id))
   );
   useEffect(() => {
-    if (!nativeMother || !motherOnline || activeSurface !== 'right_settings' || settingsTab !== 'connectors') return;
+    if (!nativeMother || !motherOnline) return;
     let cancelled = false;
     void motherRequest<{servers: {id:string;name:string;transport:string;enabled:number;last_status:string}[]}>('/api/mobile/mcp')
       .then(({servers}) => {
@@ -708,6 +709,10 @@ export default function App() {
     let refreshId = 0;
     const refresh = () => {
       const id = ++refreshId;
+      if (window.AetherNative?.isNativeApk?.()) {
+        setProviders(prev => prev.map(p => ['nvidia','groq'].includes(p.id) ? ({ ...p, status: window.AetherNative?.hasDeviceProviderKey?.(p.id) ? 'ready' : 'unconfigured' }) : p));
+        return Promise.resolve();
+      }
       return apiFetch('/api/health')
       .then((res) => (res.ok ? res.json() : null))
       .then(
@@ -921,8 +926,8 @@ export default function App() {
   }, [conversationInference]);
 
   const mcpLiveCount = useMemo(
-    () => relayState === 'connected' ? 1 : 0,
-    [mcpServers, relayState]
+    () => (relayState === 'connected' ? 1 : 0) + (motherOnline ? mcpServers.filter(s=>s.managedByMother && s.enabled && s.lastStatus==='connected').length : 0),
+    [mcpServers, relayState, motherOnline]
   );
 
   const shizukuArmed = useMemo(
@@ -1340,6 +1345,12 @@ export default function App() {
       let finishedLatency: number | undefined;
       let streamCompletedCleanly = false;
 
+      const snapshot = diagnosticJson({
+        provider: inferenceForRequest.provider, model: inferenceForRequest.model, message: fullUserContent,
+        systemInstruction: effectiveSystemPrompt, history: historyPayload, reasoningEffort: inferenceForRequest.reasoningEffort,
+        note: 'App-level request; provider transport may transform it. Credentials excluded.'
+      });
+      syncAssistantPatch({ requestSnapshot: snapshot.length > 64000 ? snapshot.slice(0,64000) + '\n[request snapshot truncated]' : snapshot });
       try {
         for await (const event of streamChatCompletion(
           {

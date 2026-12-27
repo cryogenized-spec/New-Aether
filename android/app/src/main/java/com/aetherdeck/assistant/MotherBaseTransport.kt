@@ -82,6 +82,10 @@ internal object MotherBaseTransport {
                 if (res.optBoolean("ok")) {
                     if (onVerified != null) onVerified(res)
                     val data = res.optJSONObject("data")
+                    if (path == "/api/mobile/sync" && data != null) {
+                        streamActive = true
+                        reconcile(context, data.optJSONArray("notifications"), data.optInt("unread_notifications_count",-1))
+                    }
                     if (path.startsWith("/api/notifications?") && data != null) reconcile(context, data.optJSONArray("notifications"), data.optInt("unread_count", -1))
                     if (path == "/api/notifications/ack") acknowledge(context, JSONObject(body))
                 }
@@ -103,6 +107,14 @@ internal object MotherBaseTransport {
         if (streamRunning) return
         stopStream()
         if (token.isBlank() || !validOrigin(origin)) return
+        if (origin.startsWith("https://")) {
+            streamRunning = true
+            executor.execute {
+                try { autoSync(context, origin, token) } catch (_: Exception) { streamActive = false }
+                finally { streamRunning = false }
+            }
+            return
+        }
         val current = generation.get()
         streamRunning = true
         Thread {
@@ -116,15 +128,6 @@ internal object MotherBaseTransport {
                     val data = sync.optJSONObject("data")
                     if (data != null) reconcile(context, data.optJSONArray("notifications"), data.optInt("unread_notifications_count", -1))
                     revisions.incrementAndGet()
-                    // HTTPS relay is deliberately request/response only. Use foreground
-                    // polling, never a waking background SSE reconnect loop.
-                    if (origin.startsWith("https://")) {
-                        if (generation.get() != current) return@Thread
-                        streamActive = true
-                        attempt = 0
-                        repeat(30) { if (generation.get()!=current) return@Thread; Thread.sleep(1000) }
-                        continue
-                    }
                     conn = connect(origin, token, "/api/events/stream", "GET", "text/event-stream")
                     stream = conn
                     if (conn.responseCode != 200) throw IllegalStateException("Stream failed")
@@ -216,7 +219,7 @@ internal object MotherBaseTransport {
     fun schedule(context: Context) {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         val existing = scheduler.getPendingJob(8787)
-        val period = 30 * 60 * 1000L
+        val period = 120 * 60 * 1000L
         if (existing?.intervalMillis == period) return
         val job = JobInfo.Builder(8787, ComponentName(context, MotherBaseAlertJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(period).setPersisted(true).build()
@@ -226,16 +229,45 @@ internal object MotherBaseTransport {
         context.getSystemService(JobScheduler::class.java).cancel(8787)
         acknowledge(context, JSONObject().put("all", true))
     }
+    private fun workingHours(): Boolean {
+        val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Johannesburg"))
+        val day = c.get(java.util.Calendar.DAY_OF_WEEK)
+        val hour = c.get(java.util.Calendar.HOUR_OF_DAY)
+        return when(day) {
+            java.util.Calendar.SUNDAY -> false
+            java.util.Calendar.SATURDAY -> hour in 8..12
+            else -> hour in 8..16
+        }
+    }
+    private fun autoSync(context: Context, origin: String, token: String) {
+        if (!workingHours() || token.isBlank() || !validOrigin(origin)) return
+        val prefs = context.getSharedPreferences("mother_sync_clock", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        synchronized(prefs) {
+        if (now - prefs.getLong("attempt", 0) < 120 * 60 * 1000L) {
+            streamActive = now - prefs.getLong("success", 0) < 120 * 60 * 1000L
+            return
+        }
+        prefs.edit().putLong("attempt",now).apply()
+        }
+        val result = request(origin, token, "/api/mobile/sync", "GET", "")
+        streamActive = result.optBoolean("ok")
+        if (streamActive) {
+            prefs.edit().putLong("success", now).apply()
+            result.optJSONObject("data")?.let {
+                reconcile(context,it.optJSONArray("notifications"),it.optInt("unread_notifications_count",-1))
+            }
+            revisions.incrementAndGet()
+        }
+    }
     fun backgroundCheck(context: Context) {
+        if (!workingHours()) return
         val bridge = AetherNativeBridge(context)
         val origin = bridge.motherOrigin()
         val token = bridge.loadMotherAccess(origin)
-        if (token.isBlank()) return
-        val result = request(origin, token, "/api/notifications?unacked=1&limit=50", "GET", "")
-        if (result.optBoolean("ok")) result.optJSONObject("data")?.let {
-            reconcile(context, it.optJSONArray("notifications"), it.optInt("unread_count", -1))
-        }
+        autoSync(context, origin, token)
     }
+
 }
 
 class MotherBaseAlertJob : JobService() {

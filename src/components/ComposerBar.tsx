@@ -83,46 +83,67 @@ export function ComposerBar({
     stream?.getTracks().forEach((t) => t.stop());
   };
 
+  const nativeRecording = useRef(false);
+  const starting = useRef(false);
+  useEffect(() => () => {
+    if (nativeRecording.current) window.AetherNative?.cancelNativeWav?.();
+    const r = recorderRef.current;
+    if (r && r.state !== 'inactive') r.stop();
+  }, []);
+
   const startRecording = async () => {
-    setVoiceActive(true);
+    if (starting.current) return;
+    starting.current = true;
     chunksRef.current = [];
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let stream: MediaStream | undefined;
+    try {
+      if (window.AetherNative?.startNativeWav) {
+        const result = JSON.parse(window.AetherNative.startNativeWav());
+        if (!result.ok) throw new Error(result.error);
+        nativeRecording.current = true;
+      } else {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone capture unavailable');
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const recorder = new MediaRecorder(stream);
         recorderRef.current = recorder;
-        recorder.ondataavailable = (e) => {
-          if (e.data.size > 0) chunksRef.current.push(e.data);
-        };
-        recorder.onstop = () => {
-          stopTracks(stream);
-        };
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+        recorder.onstop = () => stopTracks(stream);
         recorder.start();
-      } catch {
-        recorderRef.current = null;
       }
-    }
+      setVoiceActive(true);
+    } catch (err) {
+      stopTracks(stream);
+      recorderRef.current = null;
+      onToast?.(err instanceof Error ? err.message : 'Unable to capture microphone');
+    } finally { starting.current = false; }
   };
 
   const finishRecordingAndTranscribe = async () => {
     setVoiceActive(false);
     const recorder = recorderRef.current;
     recorderRef.current = null;
-
     let audioBlob: Blob;
-    if (recorder && recorder.state !== 'inactive') {
-      audioBlob = await new Promise<Blob>((resolve) => {
-        const prevStop = recorder.onstop;
-        recorder.onstop = (ev) => {
-          if (typeof prevStop === 'function') prevStop.call(recorder, ev);
-          resolve(new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' }));
-        };
-        recorder.stop();
-      });
-    } else {
-      audioBlob = new Blob([new Uint8Array(64)], { type: 'audio/webm' });
+    try {
+      if (nativeRecording.current) {
+        nativeRecording.current = false;
+        const result = JSON.parse(window.AetherNative?.stopNativeWav?.() || '{}');
+        if (!result.ok || !result.audio_b64) throw new Error(result.error || 'No captured WAV');
+        audioBlob = new Blob([Uint8Array.from(atob(result.audio_b64), c => c.charCodeAt(0))], {type:'audio/wav'});
+      } else if (recorder && recorder.state !== 'inactive') {
+        audioBlob = await new Promise<Blob>((resolve) => {
+          const prevStop = recorder.onstop;
+          recorder.onstop = (ev) => {
+            if (typeof prevStop === 'function') prevStop.call(recorder, ev);
+            resolve(new Blob(chunksRef.current, {type: recorder.mimeType || 'audio/webm'}));
+          };
+          recorder.stop();
+        });
+      } else throw new Error('No microphone recording was captured');
+      if (audioBlob.size <= 64) throw new Error('Recording is empty');
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : 'Capture failed');
+      return;
     }
-
     setTranscribing(true);
     try {
       const result = await transcribeAudioBlob(audioBlob);
@@ -153,6 +174,7 @@ export function ComposerBar({
   };
 
   const cancelRecording = () => {
+    if (nativeRecording.current) { window.AetherNative?.cancelNativeWav?.(); nativeRecording.current = false; }
     setVoiceActive(false);
     const recorder = recorderRef.current;
     recorderRef.current = null;

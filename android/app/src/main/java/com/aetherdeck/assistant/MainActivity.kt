@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        WavCapture.finish(true)
         MotherBaseTransport.stopStream()
         super.onPause()
     }

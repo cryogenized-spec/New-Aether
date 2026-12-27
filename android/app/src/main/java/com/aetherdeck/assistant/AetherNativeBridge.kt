@@ -360,6 +360,29 @@ class AetherNativeBridge(
         }
     }
 
+    @JavascriptInterface fun startNativeWav(): String = WavCapture.start(context)
+    @JavascriptInterface fun stopNativeWav(): String = WavCapture.finish(false)
+    @JavascriptInterface fun cancelNativeWav() { WavCapture.finish(true) }
+    @JavascriptInterface fun copyDiagnosticText(text: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Aether diagnostic", text))
+        }
+    }
+    @JavascriptInterface fun nativePermissionReport(): String {
+        val permissions = JSONObject()
+        listOf("RECORD_AUDIO","CAMERA","ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION","POST_NOTIFICATIONS").forEach {
+            permissions.put(it, if (it == "POST_NOTIFICATIONS" && android.os.Build.VERSION.SDK_INT < 33) "not required"
+            else if (context.checkSelfPermission("android.permission." + it) == android.content.pm.PackageManager.PERMISSION_GRANTED) "granted" else "not granted")
+        }
+        val sensors = JSONObject()
+        val sm = context.getSystemService(android.hardware.SensorManager::class.java)
+        listOf(1, 2, 4, 5, 6, 8).forEach { type -> sensors.put(type.toString(), sm.getDefaultSensor(type)?.name ?: "unavailable") }
+        return JSONObject().put("permissions",permissions).put("sensors",sensors)
+            .put("notifications_enabled", context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled())
+            .put("sdk",android.os.Build.VERSION.SDK_INT).put("shizuku","not elevated by this report").toString()
+    }
+
     @JavascriptInterface
     fun requestRuntimePermissions() {
         onRequestPermissions?.invoke()

@@ -8,6 +8,11 @@ export interface AssistScreenPayload {
 }
 
 export interface NativeAndroidBridge {
+  startNativeWav?: () => string;
+  stopNativeWav?: () => string;
+  cancelNativeWav?: () => void;
+  copyDiagnosticText?: (text: string) => void;
+  nativePermissionReport?: () => string;
   saveDeviceProviderKey?: (provider: string, key: string) => boolean;
   hasDeviceProviderKey?: (provider: string) => boolean;
   clearDeviceProviderKey?: (provider: string) => boolean;

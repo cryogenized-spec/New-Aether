@@ -1,3 +1,4 @@
+import { copyDiagnostic, diagnosticJson } from '../services/diagnostics';
 import { SchedulerPanel } from './SchedulerPanel';
 import { downloadArtifact } from '../services/workspace';
 import { apiFetch, getBackendOrigin, setBackendOrigin, setAccessToken, saveVerifiedAccessToken, forgetAccessToken } from '../services/apiFetch';
@@ -1339,6 +1340,15 @@ export function RightSettingsDrawer({
           {/* 3. DEVICE SENSORS & APIS + ANDROID DEVICE TOOLS */}
           {activeTab === 'android' && (
             <div className="flex flex-col gap-gutter-lg">
+              <section className="rounded-xl border border-outline-variant/50 p-3 flex flex-col gap-2">
+                <h3 className="font-title">Android permission diagnostics</h3>
+                <p className="text-sm text-on-surface-variant">Request ordinary Android permissions, then copy the actual OS status. Special access and Shizuku remain separate and optional.</p>
+                <button className="min-h-[44px] rounded-lg bg-surface border border-outline-variant/50" onClick={() => window.AetherNative?.requestRuntimePermissions?.()}>Request device permissions</button>
+                <button className="min-h-[44px] rounded-lg bg-surface border border-outline-variant/50" onClick={() => {
+                  const native = window.AetherNative?.nativePermissionReport?.();
+                  void copyDiagnostic(diagnosticJson({ native: native ? JSON.parse(native) : 'Native bridge unavailable', checkedAt: new Date().toISOString() })).then(()=>alert('Permission report copied')).catch(()=>alert('Clipboard unavailable'));
+                }}>Copy permission report</button>
+              </section>
               {/* Quick Field Tools Launcher Strip */}
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">

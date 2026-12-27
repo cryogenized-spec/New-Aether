@@ -39,6 +39,11 @@ export function SystemStatus({offline, streaming, mcpCount}:{offline:boolean;str
     const check=async()=>{
       last?.abort();
       if(offline){setHealth({label:'Offline',detail:'Device reports no network connection',kind:'off'});return;}
+      if(window.AetherNative?.isNativeApk?.()){
+        const count=['nvidia','groq'].filter(p=>window.AetherNative?.hasDeviceProviderKey?.(p)).length;
+        setHealth({label:count?'Device keys ready':'No device keys',detail:count+' device credential(s) configured · inference not tested',kind:count?'ok':'warn'});
+        return;
+      }
       const controller=new AbortController();last=controller;
       const timeout=window.setTimeout(()=>controller.abort(),5000);
       const start=performance.now();
