@@ -15,6 +15,32 @@ export async function* streamChatCompletion(
     return;
   }
 
+  const native = window.AetherNative;
+  if (native?.hasDeviceProviderKey?.(req.provider)) {
+    const job = native.startDeviceInference?.(JSON.stringify(req));
+    if (!job) {
+      yield {type:'error',code:'upstream',provider:req.provider,message:'Direct device inference could not start. Check the selected supported model and try again.'};
+      return;
+    }
+    try {
+      const started = Date.now();
+      while (!signal.aborted && Date.now() - started < 300000) {
+        const raw = native.pollDeviceInference?.(job);
+        if (raw) {
+          const batch = JSON.parse(raw) as {finished:boolean;events:StreamEvent[]};
+          for (const event of batch.events) {
+            yield event;
+            if (event.type === 'done' || event.type === 'error') return;
+          }
+          if (batch.finished) break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
+      yield {type:'error',code:signal.aborted?'aborted':'upstream',provider:req.provider,message:signal.aborted?'Generation stopped.':'Direct provider stream ended or timed out.'};
+    } finally { native.cancelDeviceInference?.(job); }
+    return;
+  }
+
   let response: Response;
   try {
     response = await apiFetch('/api/chat/stream', {

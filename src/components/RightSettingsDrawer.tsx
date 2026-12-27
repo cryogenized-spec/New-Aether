@@ -232,6 +232,10 @@ export function RightSettingsDrawer({
   const [backendStatus, setBackendStatus] = useState('Not checked');
   const [checkingBackend, setCheckingBackend] = useState(false);
   const [backendReady, setBackendReady] = useState(false);
+  const [deviceProviderKey,setDeviceProviderKey] = useState('');
+  const [deviceProvider,setDeviceProvider] = useState<'nvidia'|'groq'>('nvidia');
+  const [deviceProviderStatus,setDeviceProviderStatus] = useState('');
+  const [deviceProviderRevision,setDeviceProviderRevision] = useState(0);
   const [voiceKey, setVoiceKey] = useState('');
   const [voiceConfigured, setVoiceConfigured] = useState(() => window.AetherNative?.hasGroqVoiceKey?.() ?? false);
   const [voiceStatus, setVoiceStatus] = useState('');
@@ -527,7 +531,7 @@ export function RightSettingsDrawer({
             <>
               <section className="flex flex-col gap-3 rounded-md border border-outline-variant/60 p-3 min-w-0">
                 <h3 className="text-center font-title text-title-md">Backend &amp; credentials</h3>
-                <p className="text-center text-body-sm text-on-surface-variant">Provider API keys belong on your trusted server (HP OMEN / GNOME Keyring), not in this app. Enter the server address and its access code below.</p>
+                <p className="text-center text-body-sm text-on-surface-variant">Optional legacy backend for desktop-only features. Use the device keyring below for independent cloud inference.</p>
                 <label className="flex flex-col gap-1 min-w-0">
                   <span className="font-label text-label-md text-center">HTTPS backend address</span>
                   <input type="url" value={backendInput} onChange={e => { setBackendInput(e.target.value); setBackendReady(false); setBackendStatus('Not checked'); }}
@@ -543,6 +547,20 @@ export function RightSettingsDrawer({
                 <button type="button" onClick={() => { forgetAccessToken(); setBackendReady(false); setBackendStatus('Access forgotten'); }} className="min-h-[44px] text-center text-body-sm text-on-surface-variant">Forget saved access</button>
                 <p role="status" className={`text-center text-body-sm break-words ${backendReady ? 'text-success' : 'text-on-surface-variant'}`}>{backendStatus}</p>
               </section>
+              {window.AetherNative?.saveDeviceProviderKey && <section className="flex flex-col gap-3 rounded-md border border-outline-variant/60 p-3 min-w-0">
+                <h3 className="font-title text-title-md">Device keyring · independent inference</h3>
+                <p className="text-body-sm text-on-surface-variant">Use your own NVIDIA or Groq key directly from the phone, even when the laptop is off. Keys stay encrypted by Android Keystore. No automatic provider switching.</p>
+                <label className="flex flex-col gap-1">Provider
+                  <select value={deviceProvider} onChange={e=>{setDeviceProvider(e.target.value as 'nvidia'|'groq');setDeviceProviderKey('');setDeviceProviderStatus('');}} className="rounded-md bg-surface-container-lowest p-3">
+                    <option value="nvidia">NVIDIA NIM</option><option value="groq">Groq</option>
+                  </select>
+                </label>
+                <p key={deviceProviderRevision} role="status" className="text-body-sm">{window.AetherNative.hasDeviceProviderKey?.(deviceProvider)?'Device key stored (not yet network-verified)':'No device key stored'}</p>
+                <input type="password" autoComplete="off" spellCheck={false} value={deviceProviderKey} onChange={e=>setDeviceProviderKey(e.target.value)} placeholder="Enter provider API key" className="w-full rounded-md border border-outline-variant bg-surface-container-lowest p-3"/>
+                <button type="button" disabled={!deviceProviderKey.trim()} className="min-h-[44px] rounded-full border border-sapphire/50 text-primary disabled:opacity-40" onClick={()=>{const ok=window.AetherNative?.saveDeviceProviderKey?.(deviceProvider,deviceProviderKey);setDeviceProviderKey('');setDeviceProviderStatus(ok?'Saved securely. Send a chat message to verify.':'Could not save key.');setDeviceProviderRevision(x=>x+1);window.dispatchEvent(new Event('aether-auth-changed'));}}>Save device key</button>
+                <button type="button" className="min-h-[44px] text-error" onClick={()=>{window.AetherNative?.clearDeviceProviderKey?.(deviceProvider);setDeviceProviderKey('');setDeviceProviderRevision(x=>x+1);setDeviceProviderStatus('Device key removed.');window.dispatchEvent(new Event('aether-auth-changed'));}}>Forget selected device key</button>
+                <p role="status" className="text-body-sm">{deviceProviderStatus}</p>
+              </section>}
               <section className="flex flex-col gap-gutter-sm min-w-0">
                 <h3 className="font-title text-title-md text-on-surface">
                   Provider Adapters

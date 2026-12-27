@@ -157,7 +157,15 @@ export default function App() {
   const nativeMother = typeof mother?.motherPaired === 'function';
   const [motherPanel,setMotherPanel]=useState<'closed'|'cockpit'|'agents'>(()=>new URLSearchParams(location.search).has('tab')?'cockpit':'closed');
   const [motherOnline,setMotherOnline]=useState(false);
-  useEffect(()=>{if(!nativeMother)return;const tick=()=>setMotherOnline(!!mother.motherLive?.()); if(mother.motherPaired?.())mother.motherStreamStart?.(); const timer=setInterval(tick,1000);return()=>{clearInterval(timer);mother.motherStreamStop?.();};},[nativeMother]);
+  useEffect(()=>{
+    if(!nativeMother)return;
+    const resume=()=>{if(document.visibilityState==='visible' && mother.motherPaired?.())mother.motherStreamStart?.();else mother.motherStreamStop?.();};
+    const tick=()=>setMotherOnline(!!mother.motherLive?.());
+    resume(); const timer=setInterval(tick,1500);
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('mother-resume',resume);
+    return()=>{clearInterval(timer);mother.motherStreamStop?.();document.removeEventListener('visibilitychange',resume);window.removeEventListener('mother-resume',resume);};
+  },[nativeMother]);
 
   // Cold-boot only splash (< 800 ms) — skip splash when invoked as Android Assist baby screen or direct shortcut
   const [nativeAssistMode] = useState<boolean>(() => {
@@ -694,7 +702,7 @@ export default function App() {
         ) => {
           if (!active || id !== refreshId) return;
           if (!data) {
-            setProviders(prev => prev.map(p => ({ ...p, status: 'unconfigured', latencyMs: undefined })));
+            setProviders(prev => prev.map(p => ({ ...p, status: window.AetherNative?.hasDeviceProviderKey?.(p.id) ? 'ready' : 'unconfigured', latencyMs: undefined })));
             setMcpRelayTokenReady(false);
             return;
           }
@@ -703,7 +711,7 @@ export default function App() {
             setProviders((prev) =>
               prev.map((p) => ({
                 ...p,
-                status: map[p.id] ? 'ready' : p.id === 'custom' ? 'warning' : 'unconfigured',
+                status: (map[p.id] || window.AetherNative?.hasDeviceProviderKey?.(p.id)) ? 'ready' : p.id === 'custom' ? 'warning' : 'unconfigured',
               }))
             );
           }
@@ -713,7 +721,7 @@ export default function App() {
         }
       )
       .catch(() => {
-        if (active && id === refreshId) { setProviders(prev => prev.map(p => ({ ...p, status: 'unconfigured', latencyMs: undefined }))); setMcpRelayTokenReady(false); }
+        if (active && id === refreshId) { setProviders(prev => prev.map(p => ({ ...p, status: window.AetherNative?.hasDeviceProviderKey?.(p.id) ? 'ready' : 'unconfigured', latencyMs: undefined }))); setMcpRelayTokenReady(false); }
       });
     };
     void refresh();
@@ -1015,7 +1023,12 @@ export default function App() {
         return;
       }
 
-      if (nativeMother && projectForRequest.motherAgentId && (projectForRequest.motherExecution === 'mother_base' || (projectForRequest.motherExecution === 'auto' && mother.motherLive?.()))) {
+      let routeToMother = nativeMother && !!projectForRequest.motherAgentId && projectForRequest.motherExecution === 'mother_base';
+      if (nativeMother && projectForRequest.motherAgentId && projectForRequest.motherExecution === 'auto' && mother.motherLive?.()) {
+        try { await motherRequest('/api/mobile/sync'); routeToMother = true; }
+        catch { routeToMother = false; }
+      }
+      if (routeToMother) {
         setIsStreaming(true);
         const id = 'a-'+Date.now();
         try {

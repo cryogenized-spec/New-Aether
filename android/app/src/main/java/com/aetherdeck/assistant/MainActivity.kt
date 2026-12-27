@@ -78,6 +78,11 @@ class MainActivity : AppCompatActivity() {
         if (::webView.isInitialized) webView.evaluateJavascript("window.dispatchEvent(new Event('mother-resume'))", null)
     }
 
+    override fun onPause() {
+        MotherBaseTransport.stopStream()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         webFilePicker.cancel()
         AssistContextStore.unregisterWebView(webView)

@@ -28,6 +28,7 @@ internal object MotherBaseTransport {
     private val revisions = AtomicLong()
     @Volatile private var stream: HttpURLConnection? = null
     @Volatile private var streamActive = false
+    @Volatile private var streamRunning = false
     fun isActive() = streamActive
     fun revision() = revisions.get().toString()
     fun validOrigin(origin: String): Boolean {
@@ -73,12 +74,13 @@ internal object MotherBaseTransport {
             return JSONObject(text)
         } finally { conn.disconnect() }
     }
-    fun startJob(context: Context, origin: String, token: String, path: String, method: String, body: String): String {
+    fun startJob(context: Context, origin: String, token: String, path: String, method: String, body: String, onVerified: ((JSONObject) -> Unit)? = null): String {
         val id = UUID.randomUUID().toString()
         executor.execute {
             jobs[id] = try {
                 val res = request(origin, token, path, method, body)
                 if (res.optBoolean("ok")) {
+                    if (onVerified != null) onVerified(res)
                     val data = res.optJSONObject("data")
                     if (path.startsWith("/api/notifications?") && data != null) reconcile(context, data.optJSONArray("notifications"), data.optInt("unread_count", -1))
                     if (path == "/api/notifications/ack") acknowledge(context, JSONObject(body))
@@ -91,15 +93,18 @@ internal object MotherBaseTransport {
         return id
     }
     fun poll(id: String): String = jobs.remove(id) ?: ""
-    fun stopStream() {
+    @Synchronized fun stopStream() {
         generation.incrementAndGet()
         streamActive = false
+        streamRunning = false
         stream?.disconnect()
     }
-    fun startStream(context: Context, origin: String, token: String) {
+    @Synchronized fun startStream(context: Context, origin: String, token: String) {
+        if (streamRunning) return
         stopStream()
         if (token.isBlank() || !validOrigin(origin)) return
         val current = generation.get()
+        streamRunning = true
         Thread {
             val delays = longArrayOf(2000, 5000, 10000, 30000)
             var attempt = 0
@@ -111,6 +116,15 @@ internal object MotherBaseTransport {
                     val data = sync.optJSONObject("data")
                     if (data != null) reconcile(context, data.optJSONArray("notifications"), data.optInt("unread_notifications_count", -1))
                     revisions.incrementAndGet()
+                    // HTTPS relay is deliberately request/response only. Use foreground
+                    // polling, never a waking background SSE reconnect loop.
+                    if (origin.startsWith("https://")) {
+                        if (generation.get() != current) return@Thread
+                        streamActive = true
+                        attempt = 0
+                        repeat(30) { if (generation.get()!=current) return@Thread; Thread.sleep(1000) }
+                        continue
+                    }
                     conn = connect(origin, token, "/api/events/stream", "GET", "text/event-stream")
                     stream = conn
                     if (conn.responseCode != 200) throw IllegalStateException("Stream failed")
@@ -138,10 +152,11 @@ internal object MotherBaseTransport {
                             }
                         }
                     }
-                } catch (_: Exception) { }
-                finally {
+                } catch (_: Exception) {
+                    if (generation.get() == current) { streamActive = false; revisions.incrementAndGet() }
+                } finally {
                     conn?.disconnect()
-                    if (generation.get() == current) {
+                    if (conn != null && generation.get() == current) {
                         streamActive = false
                         revisions.incrementAndGet()
                     }
@@ -199,9 +214,13 @@ internal object MotherBaseTransport {
         }
     }
     fun schedule(context: Context) {
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        val existing = scheduler.getPendingJob(8787)
+        val period = 30 * 60 * 1000L
+        if (existing?.intervalMillis == period) return
         val job = JobInfo.Builder(8787, ComponentName(context, MotherBaseAlertJob::class.java))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60 * 1000L).setPersisted(true).build()
-        context.getSystemService(JobScheduler::class.java).schedule(job)
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(period).setPersisted(true).build()
+        scheduler.schedule(job)
     }
     fun cancelSchedule(context: Context) {
         context.getSystemService(JobScheduler::class.java).cancel(8787)

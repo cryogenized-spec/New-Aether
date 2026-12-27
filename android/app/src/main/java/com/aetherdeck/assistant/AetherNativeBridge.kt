@@ -123,9 +123,23 @@ class AetherNativeBridge(
     @JavascriptInterface
     fun motherPair(origin: String, token: String): Boolean {
         if (!saveMotherAccess(origin, token)) return false
+        MotherBaseTransport.stopStream()
         MotherBaseTransport.schedule(context.applicationContext)
         return true
     }
+    @JavascriptInterface
+    fun motherMigrate(origin: String): String {
+        val old = motherOrigin()
+        val token = loadMotherAccess(old)
+        if (!origin.startsWith("https://") || !validMotherOrigin(origin) || token.isBlank()) return ""
+        return MotherBaseTransport.startJob(context.applicationContext, origin, token, "/api/mobile/sync", "GET", "") { res ->
+            val data = res.optJSONObject("data")
+            require(data?.optString("role") == "mother_base" && data.optString("api_version") == "1.0") { "Unexpected server" }
+            require(saveMotherAccess(origin, token)) { "Could not save pairing" }
+            MotherBaseTransport.stopStream()
+        }
+    }
+
     @JavascriptInterface
     fun motherDisconnect() {
         MotherBaseTransport.stopStream()
@@ -151,6 +165,19 @@ class AetherNativeBridge(
     fun motherRevision(): String = MotherBaseTransport.revision()
     @JavascriptInterface
     fun motherLive(): Boolean = MotherBaseTransport.isActive()
+
+    @JavascriptInterface
+    fun saveDeviceProviderKey(provider: String, key: String): Boolean = DeviceInference.save(context, provider, key)
+    @JavascriptInterface
+    fun hasDeviceProviderKey(provider: String): Boolean = DeviceInference.has(context, provider)
+    @JavascriptInterface
+    fun clearDeviceProviderKey(provider: String): Boolean = DeviceInference.clear(context, provider)
+    @JavascriptInterface
+    fun startDeviceInference(request: String): String = DeviceInference.start(context.applicationContext, request)
+    @JavascriptInterface
+    fun pollDeviceInference(id: String): String = DeviceInference.poll(id)
+    @JavascriptInterface
+    fun cancelDeviceInference(id: String) = DeviceInference.cancel(id)
 
     private val voicePrefs get() = context.getSharedPreferences("aether_secure_voice", Context.MODE_PRIVATE)
     private val voiceRunning = AtomicBoolean(false)

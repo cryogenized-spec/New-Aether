@@ -8,6 +8,12 @@ export interface AssistScreenPayload {
 }
 
 export interface NativeAndroidBridge {
+  saveDeviceProviderKey?: (provider: string, key: string) => boolean;
+  hasDeviceProviderKey?: (provider: string) => boolean;
+  clearDeviceProviderKey?: (provider: string) => boolean;
+  startDeviceInference?: (request: string) => string;
+  pollDeviceInference?: (id: string) => string;
+  cancelDeviceInference?: (id: string) => void;
   saveGroqVoiceKey?: (value: string) => boolean;
   hasGroqVoiceKey?: () => boolean;
   clearGroqVoiceKey?: () => boolean;
