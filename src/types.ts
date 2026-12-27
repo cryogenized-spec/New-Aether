@@ -196,6 +196,8 @@ export interface ProjectConfig {
 }
 
 export interface McpServerConfig {
+  managedByMother?: boolean;
+  registryStatus?: string;
   id: string;
   name: string;
   url: string;

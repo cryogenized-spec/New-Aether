@@ -961,17 +961,17 @@ export function RightSettingsDrawer({
                           </span>
                         </div>
                         <span className="font-mono text-mono-sm text-primary tabular-nums">
-                          Saved configuration · {ep.transport}
+                          {ep.managedByMother ? (ep.registryStatus ?? 'Unknown') : `Saved configuration · ${ep.transport}`}
                         </span>
                         <span className="font-mono text-mono-sm text-outline break-all">
                           {ep.url}
                         </span>
                       </div>
-                      <ToggleSwitch
+                      {ep.managedByMother ? <span className="text-xs text-outline">{ep.enabled ? 'Enabled' : 'Disabled'}</span> : <ToggleSwitch
                         checked={ep.enabled}
                         onChange={(next) => onToggleMcp(ep.id, next)}
                         ariaLabel={`Toggle ${ep.name}`}
-                      />
+                      />}
                     </article>
                   );
                 })}

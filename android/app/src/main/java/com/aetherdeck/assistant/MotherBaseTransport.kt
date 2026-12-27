@@ -41,7 +41,7 @@ internal object MotherBaseTransport {
             uri.userInfo == null && uri.path.isNullOrEmpty() && uri.query == null && uri.fragment == null &&
             (uri.port == -1 || uri.port in 1..65535)
     }
-    private val getRoutes = setOf("/api/agents", "/api/health", "/api/mobile/sync", "/api/chat/history", "/api/approvals", "/api/notifications", "/api/activity", "/api/routines", "/api/soul", "/api/pulse", "/api/events/stream")
+    private val getRoutes = setOf("/api/agents", "/api/health", "/api/mobile/sync", "/api/mobile/mcp", "/api/chat/history", "/api/approvals", "/api/notifications", "/api/activity", "/api/routines", "/api/soul", "/api/pulse", "/api/events/stream")
     private val postRoutes = setOf("/api/agents", "/api/chat", "/api/chat/clear", "/api/stt/transcribe", "/api/approvals", "/api/notifications/ack", "/api/pause", "/api/relay", "/api/routines", "/api/soul")
     private fun connect(origin: String, token: String, path: String, method: String, accept: String): HttpURLConnection {
         require(validOrigin(origin) && path.startsWith("/api/") && !path.contains("..") && !path.contains("\\") &&

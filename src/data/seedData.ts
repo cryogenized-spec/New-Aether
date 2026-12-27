@@ -37,7 +37,7 @@ export const INITIAL_PROJECTS: ProjectConfig[] = [
     systemPrompt: `You are Aether running inside the Kernel Ops container.
 Prefer concise shell/Python diagnostics over prose.
 Never modify /system partitions. Always verify wake-lock UIDs via dumpsys before suggesting AppOps overrides.`,
-    defaultMcpIds: ['fs-bridge', 'home-lab-mesh'],
+    defaultMcpIds: [],
     pythonEnabled: true,
     androidToolIds: ['shizuku-adb', 'accessibility-auto', 'intents-links', 'local-fs', 'clipboard'],
   },
@@ -51,7 +51,7 @@ Never modify /system partitions. Always verify wake-lock UIDs via dumpsys before
     systemPrompt: `You are Aether managing the Home Lab Tailnet cluster.
 Favor idempotent WireGuard, systemd, and Docker Compose diffs.
 Flag any change that could drop active SSH or exit-node routing.`,
-    defaultMcpIds: ['fs-bridge'],
+    defaultMcpIds: [],
     pythonEnabled: true,
     androidToolIds: ['notif-listener', 'local-fs'],
   },
@@ -61,35 +61,7 @@ export const INITIAL_THREADS: ChatThread[] = [
   { id: 't1', projectId: 'kernel-ops', title: 'New chat', group: 'Today', lastResponseAt: '', subtitle: '', messages: [] },
 ];
 
-export const INITIAL_MCP_SERVERS: McpServerConfig[] = [
-  {
-    id: 'fs-bridge',
-    name: 'Local Filesystem',
-    url: 'stdio://fs-bridge:9420',
-    transport: 'stdio',
-    enabled: false,
-    lastStatus: 'disconnected',
-    toolCount: 0,
-  },
-  {
-    id: 'home-lab-mesh',
-    name: 'Home Lab Mesh',
-    url: 'wss://tailnet-node:8443/sse',
-    transport: 'sse',
-    enabled: false,
-    lastStatus: 'disconnected',
-    toolCount: 0,
-  },
-  {
-    id: 'github-repo',
-    name: 'GitHub Repo Bridge',
-    url: 'https://mcp.gh-local/v1',
-    transport: 'http',
-    enabled: false,
-    lastStatus: 'disconnected',
-    toolCount: 0,
-  },
-];
+export const INITIAL_MCP_SERVERS: McpServerConfig[] = [];
 
 export const ANDROID_TOOL_CATALOG: AndroidToolMeta[] = [
   { id: 'shizuku-adb', name: 'Shizuku / ADB Shell', icon: 'adb', accent: 'primary' },

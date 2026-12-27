@@ -228,8 +228,22 @@ export default function App() {
     readAetherKey<UiThemeSettings>(STORAGE_KEYS.UI_THEME, DEFAULT_UI_THEME)
   );
   const [mcpServers, setMcpServers] = useState<McpServerConfig[]>(() =>
-    readAetherKey<McpServerConfig[]>(STORAGE_KEYS.MCP_SERVERS, INITIAL_MCP_SERVERS)
+    readAetherKey<McpServerConfig[]>(STORAGE_KEYS.MCP_SERVERS, INITIAL_MCP_SERVERS).filter(s => !s.managedByMother && !['fs-bridge','home-lab-mesh','github-repo'].includes(s.id))
   );
+  useEffect(() => {
+    if (!nativeMother || !motherOnline || activeSurface !== 'right_settings' || settingsTab !== 'connectors') return;
+    let cancelled = false;
+    void motherRequest<{servers: {id:string;name:string;transport:string;enabled:number;last_status:string}[]}>('/api/mobile/mcp')
+      .then(({servers}) => {
+        if (cancelled) return;
+        setMcpServers(prev => [...prev.filter(s => !s.managedByMother), ...servers.map((s): McpServerConfig => ({
+          id: s.id, name: s.name, url: 'Managed on Mother Base', transport: 'http',
+          enabled: !!s.enabled, lastStatus: s.enabled && s.last_status.startsWith('online:') ? 'connected' : 'disconnected',
+          toolCount: Number(s.last_status.match(/^online:(\d+)_tools$/)?.[1] ?? 0), managedByMother: true, registryStatus: s.last_status,
+        }))]);
+      }).catch(() => { if (!cancelled) setMcpServers(prev => prev.filter(s => !s.managedByMother)); });
+    return () => { cancelled = true; };
+  }, [nativeMother, motherOnline, activeSurface, settingsTab]);
   const [androidPermissions, setAndroidPermissions] = useState<
     Record<string, AndroidPermissionState>
   >(() =>
@@ -582,7 +596,7 @@ export default function App() {
   }, [uiTheme]);
 
   useEffect(() => {
-    writeAetherKey(STORAGE_KEYS.MCP_SERVERS, mcpServers);
+    writeAetherKey(STORAGE_KEYS.MCP_SERVERS, mcpServers.filter(s => !s.managedByMother));
   }, [mcpServers]);
 
   useEffect(() => {
@@ -951,8 +965,10 @@ export default function App() {
       const targetThread = threads.find((t) => t.id === threadId);
       const projectForRequest=projects.find(p=>p.id===targetThread?.projectId)??activeProject;
       const inferenceForRequest=projectForRequest.inferenceOverride??activeInference;
-      const historyPayload = (targetThread?.messages ?? [])
-        .filter((m) => !m.isError)
+      // A failed request must not masquerade as an unanswered earlier instruction.
+      const previous = targetThread?.messages ?? [];
+      const historyPayload = previous.filter((m, i) => !m.isError &&
+        !(m.role === 'user' && previous[i + 1]?.isError))
         .map((m) => ({ role: m.role, content: m.content }));
 
       setThreads((prev) =>
