@@ -236,6 +236,7 @@ export function RightSettingsDrawer({
   const [deviceProvider,setDeviceProvider] = useState<'nvidia'|'groq'>('nvidia');
   const [deviceProviderStatus,setDeviceProviderStatus] = useState('');
   const [deviceProviderRevision,setDeviceProviderRevision] = useState(0);
+  const [nativePingDetails,setNativePingDetails] = useState<Record<string,string>>({});
   const [voiceKey, setVoiceKey] = useState('');
   const [voiceConfigured, setVoiceConfigured] = useState(() => window.AetherNative?.hasGroqVoiceKey?.() ?? false);
   const [voiceStatus, setVoiceStatus] = useState('');
@@ -386,6 +387,24 @@ export function RightSettingsDrawer({
   const handlePing = async (provider: ProviderConfig) => {
     setPingingId(provider.id);
     try {
+      const native = window.AetherNative;
+      if ((provider.id === 'groq' || provider.id === 'nvidia') && native?.startDeviceProviderCheck && native.pollDeviceProviderCheck) {
+        const id = native.startDeviceProviderCheck(provider.id, provider.defaultModel);
+        if (!id) throw new Error('Selected device model is not supported.');
+        const started = Date.now();
+        while (Date.now() - started < 45000) {
+          const result = JSON.parse(native.pollDeviceProviderCheck(id)) as {pending?: boolean; ok?:boolean; message?:string; latencyMs?:number};
+          if (!result.pending) {
+            const message = result.message || 'Device provider check failed';
+            setNativePingDetails(prev => ({...prev,[provider.id]:message}));
+            onUpdateProvider(provider.id, {status:result.ok?'ready':'warning',latencyMs:result.latencyMs});
+            onToast(provider.name + ': ' + message);
+            return;
+          }
+          await new Promise(resolve => setTimeout(resolve,200));
+        }
+        throw new Error('Device provider check timed out');
+      }
       const res = await apiFetch('/api/ping', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -401,8 +420,11 @@ export function RightSettingsDrawer({
         status: res.ok ? 'ready' : 'warning',
       });
       onToast(res.ok ? `${provider.name} configured (not inference-tested)` : data.error || 'Ping failed');
-    } catch {
-      onToast('Network error during provider ping');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Network error during provider ping';
+      setNativePingDetails(prev => ({...prev,[provider.id]:message}));
+      onUpdateProvider(provider.id,{status:'warning'});
+      onToast(message);
     } finally {
       setPingingId(null);
     }
@@ -681,6 +703,8 @@ export function RightSettingsDrawer({
                                 : 'OpenAI API'}
                             </span>
                           </div>
+                          {nativePingDetails[provider.id] && <p role="status" className="text-body-sm text-on-surface-variant break-words">{nativePingDetails[provider.id]}</p>}
+
                         </div>
                       )}
                     </article>

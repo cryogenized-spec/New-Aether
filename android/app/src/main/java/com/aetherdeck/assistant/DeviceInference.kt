@@ -64,6 +64,76 @@ internal object DeviceInference {
         if (provider !in targets) return false
         return prefs(context).edit().remove(provider + ".iv").remove(provider + ".ciphertext").commit()
     }
+    // Metadata checks use the same native credential and provider origin as chat.
+    // No inference, prompts, or personal data are transmitted by this check.
+    private class CheckJob(val id: String) {
+        @Volatile var result: JSONObject? = null
+    }
+    private val checks = java.util.concurrent.ConcurrentHashMap<String, CheckJob>()
+    @Synchronized fun startCheck(context: Context, provider: String, model: String): String {
+        val target = targets[provider] ?: return ""
+        if (model != target.second) return ""
+        checks[provider]?.let { if (it.result == null) return it.id }
+        val job = CheckJob(UUID.randomUUID().toString())
+        checks[provider] = job
+        Thread {
+            val started = System.currentTimeMillis()
+            var conn: HttpsURLConnection? = null
+            fun finish(ok: Boolean, message: String, status: Int = 0, modelListed: Boolean? = null) {
+                job.result = JSONObject().put("ok",ok).put("message",message).put("status",status)
+                    .put("latencyMs",System.currentTimeMillis()-started).apply {
+                        if (modelListed != null) put("modelListed",modelListed)
+                    }
+            }
+            try {
+                val token = load(context,provider)
+                if (token.isBlank()) { finish(false,"No device inference key in Android Lockbox"); return@Thread }
+                val url = target.first.removeSuffix("/chat/completions") + "/models"
+                conn = URL(url).openConnection() as HttpsURLConnection
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 10_000
+                conn.readTimeout = 12_000
+                conn.requestMethod = "GET"
+                conn.setRequestProperty("Authorization","Bearer " + token)
+                conn.setRequestProperty("Accept","application/json")
+                val status = conn.responseCode
+                if (status !in 200..299) {
+                    val message = when(status) {
+                        401 -> "HTTP 401: provider rejected the key. Check the device Lockbox."
+                        403 -> "HTTP 403: provider access forbidden. Check account permissions or network restrictions."
+                        429 -> "HTTP 429: provider rate or quota limit."
+                        else -> "HTTP $status: model metadata unavailable. Chat may still work."
+                    }
+                    finish(false,message,status); return@Thread
+                }
+                // Bound metadata size; neither raw response nor key crosses the JS bridge.
+                val buf = ByteArray(8192)
+                val output = java.io.ByteArrayOutputStream()
+                conn.inputStream.use { input ->
+                    while (true) {
+                        val count = input.read(buf)
+                        if (count < 0) break
+                        if (output.size() + count > 2_000_000) throw java.io.IOException("Metadata too large")
+                        output.write(buf,0,count)
+                    }
+                }
+                val models = JSONObject(output.toString("UTF-8")).optJSONArray("data")
+                if (models == null) { finish(false,"Provider responded, but returned no model catalog.",status); return@Thread }
+                val listed = (0 until models.length()).any { models.optJSONObject(it)?.optString("id") == model }
+                finish(listed, if (listed) "Device key accepted; selected model listed. Chat not inference-tested."
+                    else "Device key accepted, but selected model is not in the returned catalog.", status,listed)
+            } catch (_: Exception) { finish(false,"Could not complete model metadata check. Check network or provider status.") }
+            finally { conn?.disconnect() }
+        }.apply { isDaemon = true; start() }
+        return job.id
+    }
+    fun pollCheck(id: String): String {
+        val entry = checks.entries.firstOrNull { it.value.id == id } ?: return JSONObject().put("ok",false)
+            .put("message","Provider check expired. Retry.").toString()
+        val result = entry.value.result ?: return JSONObject().put("pending",true).toString()
+        return result.toString()
+    }
+
     private class Job(val id: String) {
         val events = ArrayBlockingQueue<JSONObject>(512)
         val cancelled = AtomicBoolean(false)
@@ -128,7 +198,15 @@ internal object DeviceInference {
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val status = conn.responseCode
                 if (status !in 200..299) {
-                    error(if(status==429) "quota_429" else if(status==401 || status==403) "missing_key" else "upstream", "Direct " + provider + " inference returned HTTP " + status, status)
+                    val explanation = when (status) {
+                        401 -> "Provider rejected the device key. Check Android Lockbox."
+                        403 -> "Provider refused access. Check account permissions or network restrictions."
+                        429 -> "Provider rate or quota limit reached."
+                        400 -> "Provider rejected the model or request parameters."
+                        404 -> "Selected model or endpoint unavailable."
+                        else -> "Provider request failed."
+                    }
+                    error(if(status==429) "quota_429" else if(status==401) "missing_key" else "upstream", "Direct " + provider + " HTTP " + status + ": " + explanation, status)
                     return@Thread
                 }
                 var complete = false

@@ -172,6 +172,12 @@ class AetherNativeBridge(
     fun hasDeviceProviderKey(provider: String): Boolean = DeviceInference.has(context, provider)
     @JavascriptInterface
     fun clearDeviceProviderKey(provider: String): Boolean = DeviceInference.clear(context, provider)
+    @android.webkit.JavascriptInterface
+    fun startDeviceProviderCheck(provider: String, model: String): String =
+        DeviceInference.startCheck(context.applicationContext, provider, model)
+    @android.webkit.JavascriptInterface
+    fun pollDeviceProviderCheck(id: String): String = DeviceInference.pollCheck(id)
+
     @JavascriptInterface
     fun startDeviceInference(request: String): String = DeviceInference.start(context.applicationContext, request)
     @JavascriptInterface

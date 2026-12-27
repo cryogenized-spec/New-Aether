@@ -11,6 +11,8 @@ export interface NativeAndroidBridge {
   saveDeviceProviderKey?: (provider: string, key: string) => boolean;
   hasDeviceProviderKey?: (provider: string) => boolean;
   clearDeviceProviderKey?: (provider: string) => boolean;
+  startDeviceProviderCheck?: (provider: string, model: string) => string;
+  pollDeviceProviderCheck?: (id: string) => string;
   startDeviceInference?: (request: string) => string;
   pollDeviceInference?: (id: string) => string;
   cancelDeviceInference?: (id: string) => void;
