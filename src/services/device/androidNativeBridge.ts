@@ -18,6 +18,7 @@ export interface NativeAndroidBridge {
   cancelDeviceInference?: (id: string) => void;
   saveGroqVoiceKey?: (value: string) => boolean;
   hasGroqVoiceKey?: () => boolean;
+  reuseGroqVoiceKeyForInference?: () => boolean;
   clearGroqVoiceKey?: () => boolean;
   startGroqTranscription?: (audio: string, mime: string) => string;
   pollGroqTranscription?: (job: string) => string;

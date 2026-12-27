@@ -704,6 +704,18 @@ export function RightSettingsDrawer({
                             </span>
                           </div>
                           {nativePingDetails[provider.id] && <p role="status" className="text-body-sm text-on-surface-variant break-words">{nativePingDetails[provider.id]}</p>}
+                          {provider.id === 'groq' && window.AetherNative?.hasGroqVoiceKey?.() &&
+                            !window.AetherNative?.hasDeviceProviderKey?.('groq') && window.AetherNative?.reuseGroqVoiceKeyForInference && (
+                              <button type="button" className="min-h-[44px] rounded-full border border-sapphire/50 text-primary font-label"
+                                onClick={() => {
+                                  if (window.AetherNative?.reuseGroqVoiceKeyForInference?.()) {
+                                    setDeviceProviderRevision(prev => prev + 1);
+                                    onToast('Saved Groq voice credential for chat in Android Keystore');
+                                    void handlePing(provider);
+                                  } else onToast('Could not reuse Groq voice credential');
+                                }}>Use saved Groq voice key for chat</button>
+                            )}
+
 
                         </div>
                       )}

@@ -218,6 +218,14 @@ class AetherNativeBridge(
     }
     @JavascriptInterface
     fun hasGroqVoiceKey(): Boolean = groqVoiceKey().isNotBlank()
+    // Explicit same-provider reuse. Never expose the already-enrolled credential to the WebView.
+    @JavascriptInterface
+    fun reuseGroqVoiceKeyForInference(): Boolean {
+        if (DeviceInference.has(context, "groq")) return false
+        val token = groqVoiceKey()
+        return token.isNotBlank() && DeviceInference.save(context, "groq", token)
+    }
+
 
     @JavascriptInterface
     fun clearGroqVoiceKey(): Boolean = voicePrefs.edit().clear().commit()
