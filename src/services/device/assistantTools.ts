@@ -1,10 +1,10 @@
 import type { FieldToolId } from '../../types';
-import { startAndroidTimer, type NativeAndroidBridge } from './androidNativeBridge';
+import { startAndroidTimer, awaitClockRequest, MAX_ANDROID_TIMER_SECONDS, type NativeAndroidBridge } from './androidNativeBridge';
 
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const tool = (name: string, description: string, parameters: Record<string, unknown>) => ({ type: 'function', function: { name, description, parameters } });
 export const ASSISTANT_DEVICE_TOOLS = [
-  tool('android_start_timer', 'Start a timer on this phone and show its Clock timer screen. Only on an explicit user request.', object({ seconds: { type: 'integer', minimum: 1, maximum: 2147483647 }, label: { type: 'string' } }, ['seconds'])),
+  tool('android_start_timer', 'Start a timer on this phone and show its Clock timer screen. Only on an explicit user request.', object({ seconds: { type: 'integer', minimum: 1, maximum: MAX_ANDROID_TIMER_SECONDS }, label: { type: 'string' } }, ['seconds'])),
   tool('android_set_alarm', 'Request an alarm in the phone Clock app using local 24-hour time. Ask if the time is ambiguous.', object({ hour: { type: 'integer', minimum: 0, maximum: 23 }, minutes: { type: 'integer', minimum: 0, maximum: 59 }, label: { type: 'string' } }, ['hour', 'minutes'])),
   tool('android_open_clock', 'Open the phone Clock app to alarms or timers.', object({ screen: { type: 'string', enum: ['alarms', 'timers'] } }, ['screen'])),
   tool('android_open_field_tool', 'Open an Aether phone tool when the user asks for it.', object({ tool: { type: 'string', enum: ['bubble_level', 'ocr_reader', 'qr_scanner'] } }, ['tool'])),
@@ -25,19 +25,18 @@ export async function executeAssistantDeviceTool(
     if (signal.aborted) throw new Error('Request cancelled.');
     switch (name) {
       case 'android_start_timer': {
-        if (!integer(args.seconds, 1, 2147483647)) throw new Error('Invalid timer duration; no timer requested.');
-        const response = startAndroidTimer(args.seconds as number, label);
+        if (!integer(args.seconds, 1, MAX_ANDROID_TIMER_SECONDS)) throw new Error('Invalid timer duration; no timer requested.');
+        const response = await startAndroidTimer(args.seconds as number, label, signal, native);
         return JSON.stringify(response);
       }
       case 'android_set_alarm': {
         if (!integer(args.hour, 0, 23) || !integer(args.minutes, 0, 59)) throw new Error('Invalid alarm time; no alarm requested.');
-        if (!native?.setAlarm) throw new Error('Alarm requires the installed Android app.');
-        const ok = native.setAlarm(args.hour as number, args.minutes as number, label);
-        return JSON.stringify({ ok, message: ok ? 'Alarm request handed to Clock; its screen may require confirmation.' : 'Android could not open an alarm handler.' });
+        if (!native?.queueAlarm) throw new Error('Alarm requires the updated Android app.');
+        return JSON.stringify(await awaitClockRequest(native, () => native.queueAlarm!(args.hour as number, args.minutes as number, label), signal));
       }
       case 'android_open_clock': {
-        if (!['alarms', 'timers'].includes(String(args.screen)) || !native?.openClock) throw new Error('Clock screen unavailable.');
-        return JSON.stringify({ ok: native.openClock(String(args.screen)) });
+        if (!['alarms', 'timers'].includes(String(args.screen)) || !native?.queueOpenClock) throw new Error('Clock screen unavailable.');
+        return JSON.stringify(await awaitClockRequest(native, () => native.queueOpenClock!(String(args.screen)), signal));
       }
       case 'android_open_field_tool': {
         if (!['bubble_level', 'ocr_reader', 'qr_scanner'].includes(String(args.tool)) || !openFieldTool) throw new Error('Field tool unavailable.');
@@ -49,6 +48,7 @@ export async function executeAssistantDeviceTool(
       case 'android_get_local_weather': {
         if (!navigator.geolocation) throw new Error('Phone location unavailable.');
         const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, error => reject(new Error(error.code === 1 ? 'Location permission denied. Open the full Aether app and grant location permission.' : error.message || 'Unable to read phone location.')), { enableHighAccuracy: false, maximumAge: 0, timeout: 15000 }));
+        if (signal.aborted) throw new Error('Request cancelled.');
         const url = new URL('https://api.open-meteo.com/v1/forecast');
         url.searchParams.set('latitude', position.coords.latitude.toFixed(2));
         url.searchParams.set('longitude', position.coords.longitude.toFixed(2));

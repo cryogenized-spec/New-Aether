@@ -1,33 +1,22 @@
 # Compact Android assistant tool integration
 
-Holding the configured Android assistant shortcut opens the existing compact sheet. The sheet keeps conversation history and the selected model; NVIDIA requests now advertise available phone tools and return pending calls to the phone. The phone validates and executes each call, then sends the result back as a tool message. The completion request omits device actions so it cannot repeat a timer or alarm. A failed completion preserves the local execution results and performs no automatic retry.
+Aether uses the existing default NVIDIA Nemotron model and honors the active conversation model selection. With NVIDIA, typed requests in the compact panel use model function calling. The model receives only supported tools relevant to the current explicit action request (read-only clock/weather tools remain available); ordinary, hypothetical, negated, and instructional questions cannot directly execute an Android action. Explicit quick chips are local commands. Clear offline timer/field shortcuts and alternate-provider shortcuts remain available, while model-driven Android tool calls remain NVIDIA-only.
 
-Supported tools: start timer, request alarm, open Clock alarms/timers, open bubble level/OCR/QR, read device time, and read local outdoor weather using permissioned phone location and Open-Meteo. Native methods are advertised only when present. Model-driven device calls currently use the existing NVIDIA adapter; other model adapters retain their existing behavior. Direct timer and field-tool commands continue to work without inference.
+## Clock and assistant lifecycle
 
-Timers use exact integer seconds (15 minutes = 900), request immediate start via ACTION_SET_TIMER, and then send ACTION_SHOW_TIMERS. The assistant session launches Clock through startAssistantActivity on the main thread and dismisses its sheet after dispatch. No new timer is created if showing its screen fails. Clock acceptance is reported as a request handoff, not independent confirmation of a running countdown. OEM Clock behavior remains a physical-device check.
+Timer arguments must be whole seconds from 1 through 86,400, the documented Android Clock range. Explicit numeric commands are cross-checked against the returned model duration: 15 minutes is 900 seconds. Invalid/mismatched durations are rejected, not clamped. Clock requests are queued on Android's main thread and the JavaScript bridge returns a job ID immediately; the client asynchronously polls for a result. This avoids blocking WebView on the UI thread. Android accepts a timer intent, then the app separately requests the Clock timers screen. If opening the screen fails after creation, the result reports partial success; it does not repeat the timer. The OS intent handoff does not independently prove a running countdown. Alarm UI may require confirmation.
 
-SET_ALARM is already declared in AndroidManifest.xml. This path delegates scheduling to Clock and does not add an exact-alarm permission. Local weather needs the existing Android location permission. If it has not been granted, open the full app and grant location; the compact voice session cannot itself present a runtime permission dialog. Weather failures and denied permission return errors, without an invented temperature. Weather temperature is outdoor model data, not a phone ambient sensor.
+Closing or expanding the overlay, native hide/pause, or React unmount cancels pending inference and queued native actions. A native generation prevents stale work surviving a hide/reopen. Once Android has accepted an action it cannot be undone by dismissing Aether; check Clock before retrying. Identical calls in a single model batch are deduplicated and follow-up requests cannot execute further device actions. The native voice window now explicitly permits keyboard input and resize.
 
-Validation completed in the cloud workspace:
+The existing SET_ALARM permission covers delegated Clock intents. Local weather uses the existing location permission and Open-Meteo outdoor weather data (not a phone sensor); grant permission in the full app if necessary.
 
-- npm run lint
-- npm run build
-- node --import tsx scripts/assistant-tools-qa.mjs
-- node --import tsx scripts/nvidia-qa.mjs
-- node --import tsx scripts/worker-qa.mjs
+## Validation
 
-The integration test exercises compact client -> Worker -> NVIDIA adapter -> phone dispatcher -> tool-result continuation with all network inference/device operations mocked. It checks 900-second dispatch, malformed duration rejection, permission failure, bubble-level callback, and no duplicate timer after a failed follow-up.
+- TypeScript check and web/server production build.
+- Assistant QA: exact 900-second tool round trip, false-positive parsing, invalid/out-of-range duration, model duration mismatch, duplicate IDs/arguments, cancellation of a late response and queued native task, partial foreground failure, permission error and field-tool callback. All inference/device calls in this suite are mocked.
+- NVIDIA, Worker, stabilization and scheduler QA.
+- The APK workflow is now configured to build/test debug APKs for pull requests targeting main, in addition to its existing main/manual triggers. Release signing remains manual-only.
 
-Not completed: Android/Kotlin build, real model test, installed overlay reproduction, clock dispatch on Redmi/HyperOS, and location-permission behavior on the phone. The HP OMEN terminal connector was offline. This work is based on GitHub main 1577393c92da2a286aae1833a81a2c6e7495cfd4 (Android source labelled 1.0.10); reconcile it against newer local work before creating or installing an APK. Do not replace the newer installed app with a build of this older snapshot.
+Physical Redmi/HyperOS verification is still required: hold the Square assistant gesture, tap/type in the inline field, submit a normal question, ask for a 15-minute timer and confirm one foreground countdown, open level and OCR, request local weather with location granted/denied, and dismiss during inference. Verify current phone APK version and signing before installation. GitHub main's native version is 1.0.10; prior laptop work reportedly had a newer build. Reconcile against laptop source before installation. No APK deployment or live inference is implied by the mocked QA.
 
-Physical checks after reconciliation:
-
-1. Hold the square assistant button, submit a general question, and verify a response or a specific configuration/network error.
-2. Ask for a 15-minute timer; verify one 15:00 countdown appears in the foreground. Remove the test timer afterwards.
-3. Request an alarm, confirm the time in Clock, then remove the test alarm.
-4. Ask to open the bubble level and verify its sensor responds.
-5. With location granted, ask for local weather; repeat with location denied and verify an honest permission error.
-6. Test offline and a disabled/missing Clock app; verify no false completion and no automatic retry.
-
-Android intent reference: https://developer.android.com/reference/android/provider/AlarmClock
-Assistant activity reference: https://developer.android.com/reference/android/service/voice/VoiceInteractionSession
+Android references: https://developer.android.com/reference/android/provider/AlarmClock and https://developer.android.com/reference/android/service/voice/VoiceInteractionSession

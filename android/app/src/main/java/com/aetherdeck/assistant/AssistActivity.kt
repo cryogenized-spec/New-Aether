@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
  */
 class AssistActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private var nativeBridge: AetherNativeBridge? = null
     private val webFilePicker = WebFilePicker(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,6 +21,7 @@ class AssistActivity : AppCompatActivity() {
             context = this,
             onDismissOverlay = { runOnUiThread { finish() } }
         )
+        nativeBridge = bridge
         AetherWebViewFactory.configure(
             context = this,
             webView = webView,
@@ -32,7 +34,21 @@ class AssistActivity : AppCompatActivity() {
         webView.loadUrl("${AetherWebViewFactory.BASE_URL}?mode=assist")
     }
 
+    override fun onResume() {
+        super.onResume()
+        nativeBridge?.setClockRequestsActive(true)
+        if (::webView.isInitialized) webView.evaluateJavascript("window.dispatchEvent(new Event('aether:assist_shown'))", null)
+    }
+
+    override fun onPause() {
+        nativeBridge?.setClockRequestsActive(false)
+        if (::webView.isInitialized) webView.evaluateJavascript("window.dispatchEvent(new Event('aether:assist_hidden'))", null)
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        nativeBridge?.setClockRequestsActive(false)
+        nativeBridge = null
         webFilePicker.cancel()
         AssistContextStore.unregisterWebView(webView)
         webView.destroy()

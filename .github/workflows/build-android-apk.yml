@@ -18,6 +18,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 jobs:
   build-arm64-apk:
@@ -39,7 +42,9 @@ jobs:
           npm run lint
           node scripts/stabilization-qa.mjs
           node scripts/scheduler-qa.mjs
-          npx --no-install tsx scripts/worker-qa.mjs
+          node --import tsx scripts/worker-qa.mjs
+          node --import tsx scripts/nvidia-qa.mjs
+          node --import tsx scripts/assistant-tools-qa.mjs
           npm run build
 
       - name: Copy dist/ into Android WebView assets

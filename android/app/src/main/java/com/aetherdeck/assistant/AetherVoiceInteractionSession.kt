@@ -8,6 +8,7 @@ import android.service.voice.VoiceInteractionSession
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.WebView
 import java.io.ByteArrayOutputStream
 
@@ -18,12 +19,20 @@ import java.io.ByteArrayOutputStream
  */
 class AetherVoiceInteractionSession(context: Context) : VoiceInteractionSession(context) {
     private var webView: WebView? = null
+    private var nativeBridge: AetherNativeBridge? = null
     private var lastText: String? = null
     private var lastPackage: String? = null
     private var lastScreenshotDataUrl: String? = null
 
     override fun onCreateContentView(): View {
+        // The assistant window must accept text input and resize for the IME.
+        window?.window?.apply {
+            clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
         val wv = WebView(context).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -34,6 +43,7 @@ class AetherVoiceInteractionSession(context: Context) : VoiceInteractionSession(
             onDismissOverlay = { hide() },
             onLaunchAssistantActivity = { intent -> startAssistantActivity(intent) }
         )
+        nativeBridge = bridge
         AetherWebViewFactory.configure(
             context = context,
             webView = wv,
@@ -48,6 +58,8 @@ class AetherVoiceInteractionSession(context: Context) : VoiceInteractionSession(
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        nativeBridge?.setClockRequestsActive(true)
+        webView?.evaluateJavascript("window.dispatchEvent(new Event('aether:assist_shown'))", null)
         // Reset per invocation so stale screen text never bleeds into a new hold-to-invoke session
         lastText = null
         lastPackage = null
@@ -75,7 +87,15 @@ class AetherVoiceInteractionSession(context: Context) : VoiceInteractionSession(
         AssistContextStore.updateAssistContext(lastScreenshotDataUrl, lastText, lastPackage)
     }
 
+    override fun onHide() {
+        nativeBridge?.setClockRequestsActive(false)
+        webView?.evaluateJavascript("window.dispatchEvent(new Event('aether:assist_hidden'))", null)
+        super.onHide()
+    }
+
     override fun onDestroy() {
+        nativeBridge?.setClockRequestsActive(false)
+        nativeBridge = null
         webView?.let {
             AssistContextStore.unregisterWebView(it)
             it.destroy()

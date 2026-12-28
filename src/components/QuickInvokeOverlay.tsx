@@ -44,6 +44,7 @@ export function QuickInvokeOverlay({
   const [draft, setDraft] = useState('');
   const [quickTurns, setQuickTurns] = useState<Array<{role:'user'|'assistant';content:string}>>([]);
   const [busy, setBusy] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
   const [preview, setPreview] = useState(
@@ -74,18 +75,44 @@ export function QuickInvokeOverlay({
         setScreenContext(payload.screenText);
       }
       setContextVisible(true);
-      setPreview('Screen captured via Android Assistant. Ask about it or tap Summarize.');
+      if (!activeRequest.current) setPreview('Screen captured via Android Assistant. Ask about it or tap Summarize.');
     });
+  }, [open]);
+
+  const cancelActiveRequest = () => {
+    const controller = activeRequest.current;
+    activeRequest.current = null;
+    controller?.abort();
+    setBusy(false);
+  };
+
+  useEffect(() => {
+    if (!open) { setBusy(false); return; }
+    const onHidden = () => cancelActiveRequest();
+    const onShown = () => { cancelActiveRequest(); setPreview('Ask Aether anything.'); };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') onHidden(); };
+    window.addEventListener('aether:assist_hidden', onHidden);
+    window.addEventListener('aether:assist_shown', onShown);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+      window.removeEventListener('aether:assist_hidden', onHidden);
+      window.removeEventListener('aether:assist_shown', onShown);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [open]);
 
   if (!open) return null;
 
   const handleClose = () => {
+    cancelActiveRequest();
     if (nativeAssistMode && dismissNativeAssistOverlay()) return;
     onClose();
   };
 
   const handleExpand = (prompt?: string) => {
+    cancelActiveRequest();
     if (nativeAssistMode) {
       try {
         window.localStorage.setItem('aether.assistHandoff', JSON.stringify({
@@ -115,72 +142,65 @@ export function QuickInvokeOverlay({
     }
   };
 
-  const runQuickPrompt = async (prompt: string) => {
-    // 1) Instant native Android timer command (e.g., "start a 5 minute timer")
-    const timerCmd = parseQuickTimerCommand(prompt);
-    if (timerCmd) {
-      const res = startAndroidTimer(timerCmd.seconds, timerCmd.label);
-      setPreview(res.message);
-      return;
-    }
-
-    // 2) Instant Field Tool launch (Bubble Level, OCR Reader, QR Scanner)
-    const fieldTool = parseQuickFieldToolCommand(prompt);
-    if (fieldTool && onOpenFieldTool) {
-      onOpenFieldTool(fieldTool);
-      return;
-    }
-
-    // 3) Direct native Chaquopy Python execution (/py ...)
-    if (prompt.startsWith('/py ')) {
-      setBusy(true);
-      try {
-        const pyRes = await runPython(prompt.slice(4).trim());
-        setPreview(
-          pyRes.exitCode === 0
-            ? `Python (${pyRes.durationMs}ms):\n${pyRes.stdout || '(no output)'}`
-            : pyRes.stderr || pyRes.stdout
-        );
-      } finally {
+  const runQuickPrompt = async (prompt: string, direct = false) => {
+    if (activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const { signal } = controller;
+    setBusy(true);
+    const show = (text: string) => {
+      if (!signal.aborted && activeRequest.current === controller) setPreview(text);
+    };
+    try {
+      const timerCmd = parseQuickTimerCommand(prompt);
+      // The default NVIDIA agent receives typed requests and calls device tools.
+      // Direct chips and explicit offline/alternate-provider shortcuts still work.
+      if (timerCmd && (direct || !navigator.onLine || inference.provider !== 'nvidia')) {
+        const result = await startAndroidTimer(timerCmd.seconds, timerCmd.label, signal);
+        show(result.message);
+        return;
+      }
+      const fieldTool = parseQuickFieldToolCommand(prompt);
+      if (fieldTool && onOpenFieldTool && (direct || !navigator.onLine || inference.provider !== 'nvidia')) {
+        onOpenFieldTool(fieldTool);
+        return;
+      }
+      if (prompt.startsWith('/py ')) {
+        const pyRes = await runPython(prompt.slice(4).trim(), signal);
+        show(pyRes.exitCode === 0 ? `Python (${pyRes.durationMs}ms):\n${pyRes.stdout || '(no output)'}` : pyRes.stderr || pyRes.stdout);
+        return;
+      }
+      const combinedContext = [
+        contextVisible && assistPayload?.packageName ? `Active Android app: ${assistPayload.packageName}` : '',
+        contextVisible && assistPayload?.screenshotDataUrl ? '[Android Assistant screenshot attached on-device]' : '',
+        contextVisible ? screenContext.trim() : '',
+      ].filter(Boolean).join('\n');
+      const text = await runCompactAgent({
+        provider: inference.provider,
+        model: inference.model,
+        reasoningEffort: inference.reasoningEffort,
+        message: prompt,
+        systemInstruction: [globalPrompt, activeProject.systemPrompt, "Respond briefly for the compact Android Assistant overlay."].filter(Boolean).join("\n\n"),
+        contextNote: combinedContext,
+        history: quickTurns.slice(-12),
+      }, onOpenFieldTool, signal);
+      show(text);
+      if (!signal.aborted && activeRequest.current === controller) {
+        setQuickTurns(previous => [...previous, {role:'user',content:prompt}, {role:'assistant',content:text}].slice(-12) as Array<{role:'user'|'assistant';content:string}>);
+      }
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'Unable to reach the agent runtime.');
+    } finally {
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
         setBusy(false);
       }
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const combinedContext = [
-        assistPayload?.packageName ? `Active Android app: ${assistPayload.packageName}` : '',
-        assistPayload?.screenshotDataUrl
-          ? '[Android Assistant screenshot attached on-device]'
-          : '',
-        contextVisible ? screenContext.trim() : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const text = await runCompactAgent({
-          provider: inference.provider,
-          model: inference.model,
-          reasoningEffort: inference.reasoningEffort,
-          message: prompt,
-          systemInstruction: [globalPrompt, activeProject.systemPrompt, "Respond briefly for the compact Android Assistant overlay."].filter(Boolean).join("\n\n"),
-          contextNote: combinedContext,
-          history: quickTurns.slice(-12),
-      }, onOpenFieldTool, new AbortController().signal);
-      setPreview(text);
-      setQuickTurns(previous => [...previous, {role:'user',content:prompt}, {role:'assistant',content:text}].slice(-12) as Array<{role:'user'|'assistant';content:string}>);
-    } catch (error) {
-      setPreview(error instanceof Error ? error.message : 'Unable to reach the agent runtime.');
-    } finally {
-      setBusy(false);
     }
   };
 
   const handleQuickAction = (action: 'summarize' | 'task' | 'reply' | 'timer5') => {
     if (action === 'timer5') {
-      const res = startAndroidTimer(300, 'Quick Timer');
-      setPreview(res.message);
+      void runQuickPrompt('Start a 5 minute timer called Quick Timer', true);
       return;
     }
     if (!contextVisible || (!screenContext.trim() && !assistPayload?.screenshotDataUrl)) {
@@ -354,6 +374,7 @@ export function QuickInvokeOverlay({
           <button
             type="button"
             onClick={() => handleQuickAction('timer5')}
+            disabled={busy}
             className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
           >
             <Icon name="bolt" className="text-body-md text-warning" />
@@ -363,7 +384,8 @@ export function QuickInvokeOverlay({
             <>
               <button
                 type="button"
-                onClick={() => onOpenFieldTool('bubble_level')}
+                onClick={() => void runQuickPrompt('Open bubble level', true)}
+                disabled={busy}
                 className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
               >
                 <Icon name="gauge" className="text-body-md text-primary" />
@@ -371,7 +393,8 @@ export function QuickInvokeOverlay({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenFieldTool('ocr_reader')}
+                onClick={() => void runQuickPrompt('Open OCR reader', true)}
+                disabled={busy}
                 className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
               >
                 <Icon name="scan_text" className="text-body-md text-secondary" />
@@ -379,7 +402,8 @@ export function QuickInvokeOverlay({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenFieldTool('qr_scanner')}
+                onClick={() => void runQuickPrompt('Open QR scanner', true)}
+                disabled={busy}
                 className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
               >
                 <Icon name="qr_code" className="text-body-md text-electric-blue" />
@@ -390,6 +414,7 @@ export function QuickInvokeOverlay({
           <button
             type="button"
             onClick={() => handleQuickAction('summarize')}
+            disabled={busy}
             className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
           >
             <Icon name="summarize" className="text-body-md text-primary" />
@@ -398,6 +423,7 @@ export function QuickInvokeOverlay({
           <button
             type="button"
             onClick={() => handleQuickAction('reply')}
+            disabled={busy}
             className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full bg-surface-container-low/90 border border-outline-variant/60 text-on-surface active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
           >
             <Icon name="reply" className="text-body-md text-success" />
