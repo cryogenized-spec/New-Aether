@@ -1,3 +1,4 @@
+import { DEVICE_TOOL_NAMES } from '../device/assistantTools';
 import type { ChatTurn, ProviderId, ProviderStreamRequest, ReasoningEffort } from './types';
 export const VALID_PROVIDERS = new Set<ProviderId>(['groq', 'nvidia', 'custom']);
 const FREE_MODELS: Partial<Record<ProviderId, string[]>> = {
@@ -44,6 +45,8 @@ export function parseStreamRequest(body: Record<string, unknown>): ProviderStrea
   return {
     provider,
     model,
+    deviceTools: Array.isArray(body.deviceTools) ? body.deviceTools.filter((name): name is string => typeof name === 'string' && DEVICE_TOOL_NAMES.has(name)) : [],
+    deviceToolResults: Array.isArray(body.deviceToolResults) ? body.deviceToolResults.filter((item) => item && typeof item === 'object' && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.result === 'string' && item.args && typeof item.args === 'object' && !Array.isArray(item.args)).slice(-12) : [],
     message: rawMessage,
     systemInstruction:
       typeof body.systemInstruction === 'string' ? body.systemInstruction.trim() : undefined,

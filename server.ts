@@ -210,10 +210,13 @@ app.post('/api/chat', async (req: Request, res: Response) => {
   const adapter = getProviderAdapter(parsed.provider);
   let text = '';
   let latencyMs = 0;
+  const toolCalls: Array<{ id: string; name: string; args?: Record<string, unknown>; result?: string }> = [];
 
   for await (const event of adapter.stream(parsed, controller.signal)) {
     if (event.type === 'text') {
       text += event.text;
+    } else if (event.type === 'tool_call') {
+      toolCalls.push(event);
     } else if (event.type === 'done') {
       latencyMs = event.latencyMs;
     } else if (event.type === 'error') {
@@ -230,7 +233,7 @@ app.post('/api/chat', async (req: Request, res: Response) => {
     }
   }
 
-  res.json({ text: text.trim(), provider: parsed.provider, model: parsed.model, latencyMs });
+  res.json({ text: text.trim(), provider: parsed.provider, model: parsed.model, latencyMs, toolCalls });
 });
 
 app.post('/api/stt', async (req: Request, res: Response) => {

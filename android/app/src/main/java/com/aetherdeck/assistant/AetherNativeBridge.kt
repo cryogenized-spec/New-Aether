@@ -2,6 +2,9 @@ package com.aetherdeck.assistant
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.ConcurrentHashMap
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.Settings
@@ -19,13 +22,15 @@ import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 class AetherNativeBridge(
     private val context: Context,
     private val onRequestPermissions: (() -> Unit)? = null,
     private val onDismissOverlay: (() -> Unit)? = null,
-    private val onExpandToApp: ((String) -> Unit)? = null
+    private val onExpandToApp: ((String) -> Unit)? = null,
+    private val onLaunchAssistantActivity: ((Intent) -> Unit)? = null
 ) {
     private val accessAlias = "aether_backend_access_v1"
     private val accessPrefs get() = context.getSharedPreferences("aether_secure_access", Context.MODE_PRIVATE)
@@ -204,41 +209,115 @@ class AetherNativeBridge(
     @JavascriptInterface
     fun getDeviceAbi(): String = BuildConfig.TARGET_ABI
 
-    @JavascriptInterface
-    fun startTimer(seconds: Int, label: String): Boolean {
-        val safeSeconds = seconds.coerceIn(1, 86400)
-        val safeLabel = label.trim().take(64).ifBlank { "Aether Timer" }
-        return try {
-            val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
-                putExtra(AlarmClock.EXTRA_LENGTH, safeSeconds)
-                putExtra(AlarmClock.EXTRA_MESSAGE, safeLabel)
-                putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private class ClockJob {
+        val state = AtomicReference("queued")
+        @Volatile var result = ""
+    }
+    private val clockJobs = ConcurrentHashMap<String, ClockJob>()
+    @Volatile private var clockRequestsActive = true
+    private val clockGeneration = AtomicLong(0)
+
+    // The WebView Java bridge is synchronous. Queue work and return a job ID
+    // immediately; never wait for the main thread from a bridge method.
+    private fun queueClock(action: () -> JSONObject): String {
+        val generation = clockGeneration.get()
+        if (!clockRequestsActive) return ""
+        val id = UUID.randomUUID().toString()
+        val job = ClockJob()
+        clockJobs[id] = job
+        uiHandler.post {
+            if (!clockRequestsActive || generation != clockGeneration.get() || !job.state.compareAndSet("queued", "running")) {
+                clockJobs.remove(id, job)
+                return@post
             }
-            context.startActivity(intent)
-            true
-        } catch (_: Throwable) {
-            false
+            val result = try { action() } catch (_: Exception) {
+                JSONObject().put("ok", false).put("message", "Android could not hand the request to Clock.")
+            }
+            job.result = result.toString()
+            job.state.set("completed")
+            if (result.optBoolean("foregroundRequested")) {
+                try { onDismissOverlay?.invoke() } catch (_: Exception) {}
+            }
+        }
+        uiHandler.postDelayed({ clockJobs.remove(id, job) }, 60_000L)
+        return id
+    }
+
+    fun setClockRequestsActive(active: Boolean) {
+        clockRequestsActive = active
+        if (!active) clockGeneration.incrementAndGet()
+        if (!active) clockJobs.forEach { (id, job) ->
+            if (job.state.compareAndSet("queued", "cancelled")) clockJobs.remove(id, job)
         }
     }
 
     @JavascriptInterface
-    fun setAlarm(hour: Int, minutes: Int, label: String): Boolean {
-        val safeHour = hour.coerceIn(0, 23)
-        val safeMinutes = minutes.coerceIn(0, 59)
+    fun pollClockRequest(id: String): String {
+        val job = clockJobs[id] ?: return JSONObject().put("ok", false)
+            .put("message", "Clock request expired or was cancelled; check Clock before trying again.").toString()
+        if (job.state.get() != "completed") return ""
+        clockJobs.remove(id, job)
+        return job.result
+    }
+
+    @JavascriptInterface
+    fun cancelClockRequest(id: String) {
+        val job = clockJobs[id] ?: return
+        if (job.state.compareAndSet("queued", "cancelled")) clockJobs.remove(id, job)
+    }
+
+    private fun launchClockIntent(intent: Intent) {
+        if (onLaunchAssistantActivity != null) onLaunchAssistantActivity.invoke(intent)
+        else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    @JavascriptInterface
+    fun queueTimer(seconds: Int, label: String): String {
+        if (seconds !in 1..86400) return ""
+        val safeLabel = label.trim().take(64).ifBlank { "Aether Timer" }
+        return queueClock {
+            launchClockIntent(Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                putExtra(AlarmClock.EXTRA_MESSAGE, safeLabel)
+                putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            })
+            // Never repeat creation if the separate foreground request fails.
+            val shown = try { launchClockIntent(Intent(AlarmClock.ACTION_SHOW_TIMERS)); true }
+                catch (_: Exception) { false }
+            JSONObject().put("ok", true).put("foregroundRequested", shown)
+                .put("message", if (shown) "Timer request sent; Clock timers screen requested."
+                    else "Timer request sent, but the timers screen could not be opened. Check Clock before retrying.")
+        }
+    }
+
+    @JavascriptInterface
+    fun queueOpenClock(screen: String): String {
+        val action = when (screen) {
+            "timers" -> AlarmClock.ACTION_SHOW_TIMERS
+            "alarms" -> AlarmClock.ACTION_SHOW_ALARMS
+            else -> return ""
+        }
+        return queueClock {
+            launchClockIntent(Intent(action))
+            JSONObject().put("ok", true).put("foregroundRequested", true)
+                .put("message", "Clock screen requested.")
+        }
+    }
+
+    @JavascriptInterface
+    fun queueAlarm(hour: Int, minutes: Int, label: String): String {
+        if (hour !in 0..23 || minutes !in 0..59) return ""
         val safeLabel = label.trim().take(64).ifBlank { "Aether Alarm" }
-        return try {
-            val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                putExtra(AlarmClock.EXTRA_HOUR, safeHour)
-                putExtra(AlarmClock.EXTRA_MINUTES, safeMinutes)
+        return queueClock {
+            launchClockIntent(Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(AlarmClock.EXTRA_HOUR, hour)
+                putExtra(AlarmClock.EXTRA_MINUTES, minutes)
                 putExtra(AlarmClock.EXTRA_MESSAGE, safeLabel)
                 putExtra(AlarmClock.EXTRA_SKIP_UI, false)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (_: Throwable) {
-            false
+            })
+            JSONObject().put("ok", true).put("foregroundRequested", true)
+                .put("message", "Alarm request sent to Clock; its screen may require confirmation.")
         }
     }
 
@@ -279,7 +358,8 @@ class AetherNativeBridge(
 
     @JavascriptInterface
     fun dismissAssistOverlay() {
-        onDismissOverlay?.invoke()
+        setClockRequestsActive(false)
+        uiHandler.post { onDismissOverlay?.invoke() }
     }
 
     @JavascriptInterface
@@ -295,8 +375,14 @@ class AetherNativeBridge(
         val intent = Intent(Intent.ACTION_VIEW, uriBuilder.build(), context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        context.startActivity(intent)
-        onDismissOverlay?.invoke()
+        setClockRequestsActive(false)
+        uiHandler.post {
+            try {
+                if (onLaunchAssistantActivity != null) onLaunchAssistantActivity.invoke(intent)
+                else context.startActivity(intent)
+                onDismissOverlay?.invoke()
+            } catch (_: Exception) {}
+        }
     }
 }
 

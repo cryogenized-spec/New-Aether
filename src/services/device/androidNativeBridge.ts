@@ -19,8 +19,11 @@ export interface NativeAndroidBridge {
   clearServerAccess?: () => boolean;
   isNativeApk?: () => boolean;
   getDeviceAbi?: () => string;
-  startTimer?: (seconds: number, label: string) => boolean;
-  setAlarm?: (hour: number, minutes: number, label: string) => boolean;
+  queueTimer?: (seconds: number, label: string) => string;
+  queueOpenClock?: (screen: string) => string;
+  queueAlarm?: (hour: number, minutes: number, label: string) => string;
+  pollClockRequest?: (id: string) => string;
+  cancelClockRequest?: (id: string) => void;
   requestRuntimePermissions?: () => void;
   openAssistantSettings?: () => void;
   openNotificationAccessSettings?: () => void;
@@ -46,73 +49,108 @@ export function isNativeAndroidApk(): boolean {
   }
 }
 
-export function startAndroidTimer(seconds: number, label = 'Aether Timer'): {
-  ok: boolean;
-  message: string;
-} {
-  const safeSeconds = Math.max(1, Math.min(86400, Math.round(seconds)));
-  const safeLabel = label.trim().slice(0, 64) || 'Aether Timer';
+export const MAX_ANDROID_TIMER_SECONDS = 86400;
+export interface ClockResult { ok: boolean; message: string; foregroundRequested?: boolean }
 
-  if (typeof window !== 'undefined' && window.AetherNative?.startTimer) {
+export async function awaitClockRequest(
+  native: NativeAndroidBridge | undefined,
+  enqueue: () => string,
+  signal: AbortSignal,
+): Promise<ClockResult> {
+  if (!native?.pollClockRequest || !native.cancelClockRequest) return { ok: false, message: 'Update the Android app to use Clock tools.' };
+  if (signal.aborted) return { ok: false, message: 'Clock request cancelled.' };
+  let id = '';
+  try {
+    id = enqueue();
+    if (!id) return { ok: false, message: 'Clock request rejected or assistant is closed.' };
+    const cancel = () => native.cancelClockRequest?.(id);
+    signal.addEventListener('abort', cancel, { once: true });
     try {
-      const started = window.AetherNative.startTimer(safeSeconds, safeLabel);
-      if (started) {
-        return {
-          ok: true,
-          message: `Started Android timer (${formatDuration(safeSeconds)} · ${safeLabel}).`,
-        };
+      const deadline = Date.now() + 10000;
+      while (!signal.aborted && Date.now() < deadline) {
+        const raw = native.pollClockRequest(id);
+        if (raw) {
+          const result = JSON.parse(raw);
+          if (typeof result.ok !== 'boolean' || typeof result.message !== 'string') throw new Error('Invalid Clock response.');
+          return result;
+        }
+        await new Promise(resolve => setTimeout(resolve, 80));
       }
-    } catch {
-      // fall through
+      cancel();
+      return { ok: false, message: 'Clock request cancelled or its outcome is unknown. Check Clock before retrying.' };
+    } finally {
+      signal.removeEventListener('abort', cancel);
     }
+  } catch {
+    if (id) native.cancelClockRequest(id);
+    return { ok: false, message: 'Unable to confirm Clock handoff. Check Clock before retrying.' };
   }
-
-  return {
-    ok: false,
-    message: `Timer intent (${formatDuration(safeSeconds)} · ${safeLabel}) requires the installed Android APK.`,
-  };
 }
 
-export function parseQuickTimerCommand(prompt: string): {
-  seconds: number;
-  label: string;
-} | null {
-  const match = prompt.match(
-    /\b(?:start|set|create|begin)?\s*(?:a\s+)?(\d+(?:\.\d+)?)\s*(sec(?:ond)?s?|s|min(?:ute)?s?|m|h(?:ou)?rs?|h)\s+timer(?:\s+(?:for|called|named)\s+(.+))?/i
-  ) ??
-    prompt.match(
-      /\btimer\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(sec(?:ond)?s?|s|min(?:ute)?s?|m|h(?:ou)?rs?|h)(?:\s+(?:for|called|named)\s+(.+))?/i
-    );
+export async function startAndroidTimer(
+  seconds: number, label = 'Aether Timer',
+  signal = new AbortController().signal,
+  native = typeof window === 'undefined' ? undefined : window.AetherNative
+): Promise<ClockResult> {
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > MAX_ANDROID_TIMER_SECONDS) {
+    return { ok: false, message: 'Timer must be between 1 second and 24 hours; no timer requested.' };
+  }
+  const safeLabel = label.trim().slice(0, 64) || 'Aether Timer';
+  if (!native?.queueTimer) return { ok: false, message: 'The Android Clock tool is unavailable. Update the app.' };
+  const result = await awaitClockRequest(native, () => native.queueTimer!(seconds, safeLabel), signal);
+  return { ...result, message: result.ok ? `${result.message} (${formatDuration(seconds)} · ${safeLabel})` : result.message };
+}
 
+// Strict full-input grammar for offline shortcuts. Natural language outside this
+// grammar is handled as conversation instead of immediately executing a tool.
+const politePrefix = /^(?:please\s+|(?:can|could|would|will) you\s+|i (?:want|need|would like) you to\s+|i'd like you to\s+)+/i;
+function commandText(prompt: string): string {
+  return prompt.trim().replace(politePrefix, '').replace(/[.!?]+$/, '').trim();
+}
+
+export function parseQuickTimerCommand(prompt: string): { seconds: number; label: string } | null {
+  const command = commandText(prompt).replace(/(\d)\s*[-–]\s*(?=[a-z])/gi, '$1 ');
+  const unit = '(sec(?:ond)?s?|s|min(?:ute)?s?|m|h(?:ou)?rs?|h)';
+  const amount = '(\\d+(?:\\.\\d+)?)';
+  const match = command.match(new RegExp('^(?:(?:start|set|create|begin)\\s+(?:a\\s+)?)?' + amount + '\\s*' + unit + '\\s+timer(?:\\s+(?:on (?:my|your|the) phone|for me))?(?:\\s+(?:called|named|for)\\s+(.+))?$', 'i'))
+    ?? command.match(new RegExp('^(?:(?:start|set|create|begin)\\s+(?:a\\s+)?)?timer\\s+(?:for\\s+)?' + amount + '\\s*' + unit + '(?:\\s+(?:called|named|for)\\s+(.+))?$', 'i'));
   if (!match) return null;
-  const amount = Number(match[1]);
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const unit = match[2].toLowerCase();
-  const multiplier = unit.startsWith('h') ? 3600 : unit.startsWith('m') ? 60 : 1;
-  const seconds = Math.round(amount * multiplier);
-  const label = (match[3] ?? '').replace(/[.!?]+$/, '').trim() || 'Aether Timer';
-  return { seconds, label };
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const scale = match[2].toLowerCase().startsWith('h') ? 3600 : match[2].toLowerCase().startsWith('m') ? 60 : 1;
+  return { seconds: value * scale, label: (match[3] ?? '').trim() || 'Aether Timer' };
 }
 
 export function parseQuickFieldToolCommand(prompt: string): FieldToolId | null {
-  const lower = prompt.toLowerCase();
-  if (/\b(bubble\s*level|spirit\s*level|surface\s*level|open\s*level|whip\s*up\s*(?:the\s*)?level)\b/.test(lower)) {
-    return 'bubble_level';
-  }
-  if (/\b(ocr\s*reader|scan\s*text|read\s*text\s*from\s*(?:camera|image)|open\s*ocr)\b/.test(lower)) {
-    return 'ocr_reader';
-  }
-  if (/\b(qr\s*(?:code\s*)?scan(?:ner)?|barcode\s*scan(?:ner)?|open\s*qr)\b/.test(lower)) {
-    return 'qr_scanner';
-  }
+  const command = commandText(prompt).toLowerCase()
+    .replace(/^(?:open|launch|show(?: me)?|bring up|pull up|whip (?:up|out))\s+/, '')
+    .replace(/^(?:the|a|my)\s+/, '').replace(/\s+for me$/, '');
+  if (/^(?:bubble\s*level|spirit\s*level|surface\s*level|level)$/.test(command)) return 'bubble_level';
+  if (/^(?:ocr(?:\s*reader)?|scan\s*text|read\s*text\s*from\s*(?:camera|image))$/.test(command)) return 'ocr_reader';
+  if (/^(?:qr(?:\s*code)?(?:\s*scan(?:ner)?)?|barcode\s*scan(?:ner)?)$/.test(command)) return 'qr_scanner';
   return null;
+}
+
+// State-changing tools are exposed only for requests directed at the assistant,
+// never for quoted, descriptive, negated, or hypothetical discussion.
+export function requestedDeviceActions(prompt: string): Set<string> {
+  const command = commandText(prompt).replace(/^(?:(?:listen|okay|ok|hey|you know what)[,!? ]+)+/i, '');
+  const actions = new Set<string>();
+  if (/["“”]|\b(?:do not|don['’]t|not to|never|instead of|hypothetically|what if|if i|if we|example|yesterday|how to|how do|how can|what is|what are|explain|the meaning of)\b/i.test(command)) return actions;
+  const timer = parseQuickTimerCommand(command);
+  const field = parseQuickFieldToolCommand(command);
+  if (timer || (/^(?:start|set|create|begin)\b/i.test(command) && /\btimer\b/i.test(command))) actions.add('android_start_timer');
+  if (/^(?:set|create|start|schedule)\b/i.test(command) && /\balarm\b/i.test(command)) actions.add('android_set_alarm');
+  if (/^(?:open|launch|show(?: me)?|bring up|pull up|whip (?:up|out))\b/i.test(command) && /\b(?:clock|alarms?|timers?)\b/i.test(command)) actions.add('android_open_clock');
+  if (field || (/^(?:open|launch|show(?: me)?|bring up|pull up|whip (?:up|out)|activate|scan|read)\b/i.test(command) && /\b(?:bubble\s*level|spirit\s*level|surface\s*level|ocr|qr|barcode|scan text)\b/i.test(command))) actions.add('android_open_field_tool');
+  return actions;
 }
 
 export function formatDuration(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
-  if (hrs > 0) return `${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h ${mins}m${secs ? ` ${secs}s` : ''}`;
   if (mins > 0 && secs > 0) return `${mins}m ${secs}s`;
   if (mins > 0) return `${mins}m`;
   return `${secs}s`;
