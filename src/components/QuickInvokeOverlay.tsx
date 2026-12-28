@@ -1,4 +1,4 @@
-import { apiFetch } from '../services/apiFetch';
+import { runCompactAgent } from '../services/device/compactAgent';
 import { useEffect, useRef, useState } from 'react';
 import {
   dismissNativeAssistOverlay,
@@ -159,10 +159,7 @@ export function QuickInvokeOverlay({
         .filter(Boolean)
         .join('\n');
 
-      const res = await apiFetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const text = await runCompactAgent({
           provider: inference.provider,
           model: inference.model,
           reasoningEffort: inference.reasoningEffort,
@@ -170,17 +167,11 @@ export function QuickInvokeOverlay({
           systemInstruction: [globalPrompt, activeProject.systemPrompt, "Respond briefly for the compact Android Assistant overlay."].filter(Boolean).join("\n\n"),
           contextNote: combinedContext,
           history: quickTurns.slice(-12),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setPreview(data.error || 'Unable to reach inference provider right now.');
-      } else {
-        setPreview(data.text);
-        setQuickTurns(previous => [...previous, {role:"user",content:prompt}, {role:"assistant",content:String(data.text ?? "")}].slice(-12) as Array<{role:"user"|"assistant";content:string}>);
-      }
-    } catch {
-      setPreview('Network error reaching the server runtime.');
+      }, onOpenFieldTool, new AbortController().signal);
+      setPreview(text);
+      setQuickTurns(previous => [...previous, {role:'user',content:prompt}, {role:'assistant',content:text}].slice(-12) as Array<{role:'user'|'assistant';content:string}>);
+    } catch (error) {
+      setPreview(error instanceof Error ? error.message : 'Unable to reach the agent runtime.');
     } finally {
       setBusy(false);
     }
@@ -475,6 +466,7 @@ export function QuickInvokeOverlay({
                   handleSend();
                 }
               }}
+              aria-label="Ask Aether"
               placeholder="Ask, '5m timer', 'bubble level', or /py…"
               className="w-full bg-transparent border-0 p-0 font-body aether-chat-text text-on-surface placeholder:text-outline focus:outline-none focus:ring-0 resize-none max-h-24 leading-snug"
             />
@@ -483,11 +475,11 @@ export function QuickInvokeOverlay({
           <button
             type="button"
             onClick={handleSend}
-            disabled={busy}
-            aria-label={draft.trim() ? 'Send command' : 'Grab screen'}
+            disabled={busy || !draft.trim()}
+            aria-label="Send command"
             className="min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-gradient-to-br from-sapphire to-amethyst text-obsidian flex items-center justify-center shadow-lg shadow-cosmic-indigo/40 active:scale-95 transition-transform disabled:opacity-50 cursor-pointer"
           >
-            <Icon name={draft.trim() ? 'arrow_upward' : 'mic'} className="text-title-md" />
+            <Icon name="arrow_upward" className="text-title-md" />
           </button>
         </div>
       </section>

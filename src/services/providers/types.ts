@@ -48,6 +48,8 @@ export interface ProviderStreamRequest {
   reasoningEffort?: ReasoningEffort;
   customBaseUrl?: string;
   responseSchema?: Record<string, unknown>;
+  deviceTools?: string[];
+  deviceToolResults?: Array<{ id: string; name: string; args: Record<string, unknown>; result: string }>;
 }
 
 export interface ProviderAdapter {

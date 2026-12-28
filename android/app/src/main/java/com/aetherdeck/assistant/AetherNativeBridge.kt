@@ -2,6 +2,10 @@ package com.aetherdeck.assistant
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.Settings
@@ -25,7 +29,8 @@ class AetherNativeBridge(
     private val context: Context,
     private val onRequestPermissions: (() -> Unit)? = null,
     private val onDismissOverlay: (() -> Unit)? = null,
-    private val onExpandToApp: ((String) -> Unit)? = null
+    private val onExpandToApp: ((String) -> Unit)? = null,
+    private val onLaunchAssistantActivity: ((Intent) -> Unit)? = null
 ) {
     private val accessAlias = "aether_backend_access_v1"
     private val accessPrefs get() = context.getSharedPreferences("aether_secure_access", Context.MODE_PRIVATE)
@@ -204,41 +209,64 @@ class AetherNativeBridge(
     @JavascriptInterface
     fun getDeviceAbi(): String = BuildConfig.TARGET_ABI
 
+    // JavascriptInterface runs off the UI thread. Dispatch Clock through the active
+    // voice session when present, so Android recognizes the assistant launch.
+    private fun launchClock(action: () -> Unit): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return try { action(); true } catch (_: Exception) { false }
+        }
+        val task = FutureTask<Boolean> { try { action(); true } catch (_: Exception) { false } }
+        Handler(Looper.getMainLooper()).post(task)
+        return try { task.get(5, TimeUnit.SECONDS) } catch (_: Exception) { task.cancel(false); false }
+    }
+
+    private fun launchClockIntent(intent: Intent) {
+        if (onLaunchAssistantActivity != null) onLaunchAssistantActivity.invoke(intent)
+        else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     @JavascriptInterface
     fun startTimer(seconds: Int, label: String): Boolean {
-        val safeSeconds = seconds.coerceIn(1, 86400)
+        if (seconds <= 0) return false
         val safeLabel = label.trim().take(64).ifBlank { "Aether Timer" }
-        return try {
-            val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
-                putExtra(AlarmClock.EXTRA_LENGTH, safeSeconds)
+        return launchClock {
+            launchClockIntent(Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(AlarmClock.EXTRA_LENGTH, seconds)
                 putExtra(AlarmClock.EXTRA_MESSAGE, safeLabel)
+                // Start immediately, then bring the timers screen forward separately.
                 putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (_: Throwable) {
-            false
+            })
+            // A failure to show the screen must never retry timer creation.
+            try { launchClockIntent(Intent(AlarmClock.ACTION_SHOW_TIMERS)) } catch (_: Exception) {}
+            onDismissOverlay?.invoke()
+        }
+    }
+
+    @JavascriptInterface
+    fun openClock(screen: String): Boolean {
+        val action = when (screen) {
+            "timers" -> AlarmClock.ACTION_SHOW_TIMERS
+            "alarms" -> AlarmClock.ACTION_SHOW_ALARMS
+            else -> return false
+        }
+        return launchClock {
+            launchClockIntent(Intent(action))
+            onDismissOverlay?.invoke()
         }
     }
 
     @JavascriptInterface
     fun setAlarm(hour: Int, minutes: Int, label: String): Boolean {
-        val safeHour = hour.coerceIn(0, 23)
-        val safeMinutes = minutes.coerceIn(0, 59)
+        if (hour !in 0..23 || minutes !in 0..59) return false
         val safeLabel = label.trim().take(64).ifBlank { "Aether Alarm" }
-        return try {
-            val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                putExtra(AlarmClock.EXTRA_HOUR, safeHour)
-                putExtra(AlarmClock.EXTRA_MINUTES, safeMinutes)
+        return launchClock {
+            launchClockIntent(Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(AlarmClock.EXTRA_HOUR, hour)
+                putExtra(AlarmClock.EXTRA_MINUTES, minutes)
                 putExtra(AlarmClock.EXTRA_MESSAGE, safeLabel)
                 putExtra(AlarmClock.EXTRA_SKIP_UI, false)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (_: Throwable) {
-            false
+            })
+            onDismissOverlay?.invoke()
         }
     }
 

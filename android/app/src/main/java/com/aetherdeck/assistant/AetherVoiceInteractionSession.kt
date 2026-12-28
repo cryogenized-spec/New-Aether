@@ -31,7 +31,8 @@ class AetherVoiceInteractionSession(context: Context) : VoiceInteractionSession(
         }
         val bridge = AetherNativeBridge(
             context = context,
-            onDismissOverlay = { hide() }
+            onDismissOverlay = { hide() },
+            onLaunchAssistantActivity = { intent -> startAssistantActivity(intent) }
         )
         AetherWebViewFactory.configure(
             context = context,

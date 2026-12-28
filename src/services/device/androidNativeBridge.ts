@@ -20,6 +20,7 @@ export interface NativeAndroidBridge {
   isNativeApk?: () => boolean;
   getDeviceAbi?: () => string;
   startTimer?: (seconds: number, label: string) => boolean;
+  openClock?: (screen: string) => boolean;
   setAlarm?: (hour: number, minutes: number, label: string) => boolean;
   requestRuntimePermissions?: () => void;
   openAssistantSettings?: () => void;
@@ -50,7 +51,8 @@ export function startAndroidTimer(seconds: number, label = 'Aether Timer'): {
   ok: boolean;
   message: string;
 } {
-  const safeSeconds = Math.max(1, Math.min(86400, Math.round(seconds)));
+  if (!Number.isInteger(seconds) || seconds <= 0 || seconds > 2147483647) return { ok: false, message: 'Timer duration is invalid; no timer requested.' };
+  const safeSeconds = seconds;
   const safeLabel = label.trim().slice(0, 64) || 'Aether Timer';
 
   if (typeof window !== 'undefined' && window.AetherNative?.startTimer) {
@@ -59,7 +61,7 @@ export function startAndroidTimer(seconds: number, label = 'Aether Timer'): {
       if (started) {
         return {
           ok: true,
-          message: `Started Android timer (${formatDuration(safeSeconds)} · ${safeLabel}).`,
+          message: `Sent Android timer request (${formatDuration(safeSeconds)} · ${safeLabel}).`,
         };
       }
     } catch {
@@ -69,7 +71,7 @@ export function startAndroidTimer(seconds: number, label = 'Aether Timer'): {
 
   return {
     ok: false,
-    message: `Timer intent (${formatDuration(safeSeconds)} · ${safeLabel}) requires the installed Android APK.`,
+    message: `Timer intent (${formatDuration(safeSeconds)} · ${safeLabel}) could not be handed to Clock. Check that a Clock app is installed and enabled.`,
   };
 }
 
@@ -77,10 +79,12 @@ export function parseQuickTimerCommand(prompt: string): {
   seconds: number;
   label: string;
 } | null {
-  const match = prompt.match(
+  if (/\b(don['’]?t|do not|cancel|stop|how|what if|explain|example)\b/i.test(prompt)) return null;
+  const command = prompt.replace(/(\d)\s*[-–]\s*(?=[a-z])/gi, '$1 ');
+  const match = command.match(
     /\b(?:start|set|create|begin)?\s*(?:a\s+)?(\d+(?:\.\d+)?)\s*(sec(?:ond)?s?|s|min(?:ute)?s?|m|h(?:ou)?rs?|h)\s+timer(?:\s+(?:for|called|named)\s+(.+))?/i
   ) ??
-    prompt.match(
+    command.match(
       /\btimer\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(sec(?:ond)?s?|s|min(?:ute)?s?|m|h(?:ou)?rs?|h)(?:\s+(?:for|called|named)\s+(.+))?/i
     );
 
@@ -90,7 +94,7 @@ export function parseQuickTimerCommand(prompt: string): {
   const unit = match[2].toLowerCase();
   const multiplier = unit.startsWith('h') ? 3600 : unit.startsWith('m') ? 60 : 1;
   const seconds = Math.round(amount * multiplier);
-  const label = (match[3] ?? '').replace(/[.!?]+$/, '').trim() || 'Aether Timer';
+  const label = (match[3] ?? '').replace(/^me[.!?]?$/i, '').replace(/[.!?]+$/, '').trim() || 'Aether Timer';
   return { seconds, label };
 }
 

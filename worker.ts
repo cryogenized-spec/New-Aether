@@ -57,9 +57,10 @@ export default { async fetch(req: Request, env: Env): Promise<Response> {
   const events=getProviderAdapter(parsed.provider).stream(parsed,controller.signal,secrets);
   if(url.pathname==='/api/chat') {
     let text='',latencyMs=0;
-    try {for await(const event of events) {if(event.type==='text')text+=event.text;else if(event.type==='done')latencyMs=event.latencyMs;else if(event.type==='error')return json({error:event.message,code:event.code},event.status&&event.status>=400&&event.status<600?event.status:503);}}
+    const toolCalls: Array<unknown> = [];
+    try {for await(const event of events) {if(event.type==='text')text+=event.text;else if(event.type==='tool_call')toolCalls.push(event);else if(event.type==='done')latencyMs=event.latencyMs;else if(event.type==='error')return json({error:event.message,code:event.code},event.status&&event.status>=400&&event.status<600?event.status:503);}}
     catch {return json({error:'Inference failed'},502);}
-    return json({text,latencyMs,provider:parsed.provider,model:parsed.model});
+    return json({text,latencyMs,toolCalls,provider:parsed.provider,model:parsed.model});
   }
   const enc=new TextEncoder();
   return new Response(new ReadableStream({
